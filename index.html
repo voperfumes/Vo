@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -80,6 +79,7 @@
     .divider{height:1px;background:var(--border);margin:12px 0}.shop-card{cursor:pointer}.shop-card:hover{border-color:var(--primary)}.small-note{font-size:12.5px;color:var(--muted)}
     .modal-backdrop{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}
     .modal-box{width:100%;max-width:440px;max-height:90dvh;overflow-y:auto;background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);padding:16px;box-shadow:0 12px 32px rgba(0,0,0,.3)}
+    .sql-pre{background:var(--surface-2);border:1px solid var(--border);padding:8px;border-radius:8px;font-size:11px;direction:ltr;text-align:left;overflow-x:auto;white-space:pre;margin:6px 0}
   </style>
 </head>
 <body>
@@ -91,15 +91,30 @@
   (function () {
     'use strict';
 
-    const DEFAULT_FIREBASE_URL = '';
-    const DEFAULT_FIREBASE_API_KEY = '';
+    /* =====================================================================
+       SUPABASE CONFIGURATION (تقدر تحطهم هنا مباشرة أو من شاشة الإعدادات)
+    ===================================================================== */
+    const DEFAULT_SUPABASE_URL = '';
+    const DEFAULT_SUPABASE_KEY = '';
     const SESSION_KEY = 'dist_app_session_v1';
     const COLLECTIONS = ['users', 'shops', 'products', 'deals', 'mats', 'cust', 'settings', 'audit'];
     const ZONE_PALETTE = ['#2563eb', '#8b5cf6', '#d97706', '#0891b2', '#db2777', '#059669', '#ea580c'];
 
+    const SUPABASE_SQL = `create table if not exists public.app_docs (
+  col text not null,
+  id text not null,
+  data jsonb not null,
+  updated_at timestamptz default now(),
+  primary key (col, id)
+);
+alter table public.app_docs replica identity full;
+alter table public.app_docs enable row level security;
+create policy "app_docs_all" on public.app_docs for all using (true) with check (true);
+alter publication supabase_realtime add table public.app_docs;`;
+
     function defaultCostItems() { return [{ id: 'ci_1', name: 'كرتون', price: '' }, { id: 'ci_2', name: 'عمالة وإيجار', price: '' }, { id: 'ci_3', name: 'خامات', price: '' }]; }
     function defaultProfitSplits() { return [{ id: 'ps_1', name: 'صناديق', pct: 10, toMats: false }, { id: 'ps_2', name: 'تطوير', pct: 10, toMats: false }, { id: 'ps_3', name: 'مكسب', pct: 10, toMats: false }, { id: 'ps_4', name: 'دعاية', pct: 10, toMats: false }, { id: 'ps_5', name: 'إعادة تدوير', pct: 50, toMats: true }]; }
-    function defaultSettings() { return { tax: '', repEgp: '', waste: '', costItemsInit: true, costItems: defaultCostItems(), splitsInit: true, profitSplits: defaultProfitSplits(), bonuses: [], repeatLastBonus: true, matsSpent: 0 }; }
+    function defaultSettings() { return { tax: '', repEgp: '', waste: '', zones: ['زون ١', 'زون ٢', 'زون ٣'], costItemsInit: true, costItems: defaultCostItems(), splitsInit: true, profitSplits: defaultProfitSplits(), bonuses: [], repeatLastBonus: true, matsSpent: 0 }; }
 
     /* === SALTED SHA-256 === */
     const K256 = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
@@ -121,26 +136,18 @@
     function ctEq(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
     function verifyPin(raw, stored) { const s = String(stored || ''); if (s.startsWith('sha256$')) { const p = s.split('$'); return p.length === 3 && ctEq(sha256Hex(p[1] + ':' + String(raw)), p[2]); } return ctEq(String(raw), s); }
 
-    /* === NUMBER PARSING (INTEGERS FOR QTY, DECIMALS FOR MONEY) === */
+    /* === HELPERS & MATH === */
     function parseNum(v) {
       if (v === '' || v === null || v === undefined) return NaN;
-      const s = String(v).trim()
-        .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
-        .replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
-        .replace(/[٫,]/g, '.');
-      if (!s) return NaN;
-      return Number(s);
+      const s = String(v).trim().replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٫,]/g, '.');
+      return s ? Number(s) : NaN;
     }
     function toInt(v) { return Math.round(Number(v) || 0); }
     function r2(n) { const x = Number(n) || 0; return Math.round((x + Number.EPSILON) * 100) / 100; }
     function r4(n) { const x = Number(n) || 0; return Math.round((x + Number.EPSILON) * 10000) / 10000; }
 
-    const nF0 = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 0 });
-    const nF2 = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 });
-    const nF4 = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 4 });
-    const tFmt = new Intl.DateTimeFormat('ar-EG', { hour: '2-digit', minute: '2-digit' });
-    const dtFmt = new Intl.DateTimeFormat('ar-EG', { dateStyle: 'short', timeStyle: 'short' });
-
+    const nF0 = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 0 }), nF2 = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 }), nF4 = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 4 });
+    const tFmt = new Intl.DateTimeFormat('ar-EG', { hour: '2-digit', minute: '2-digit' }), dtFmt = new Intl.DateTimeFormat('ar-EG', { dateStyle: 'short', timeStyle: 'short' });
     function esc(v) { return String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
     function safeTel(p) { return 'tel:' + String(p || '').replace(/[^0-9+\-\s()]/g, ''); }
     function safeUrl(u) { try { const x = new URL(String(u)); return x.protocol === 'https:' ? x.toString() : '#'; } catch (e) { return '#'; } }
@@ -215,8 +222,12 @@
     }
 
     function zoneLbl(sh) { return (sh && sh.zone && sh.zone.trim()) ? sh.zone.trim() : 'بدون زون'; }
-    function allZones() { const s = new Set(['زون ١', 'زون ٢', 'زون ٣']); for (const sh of DB.shops) if (sh.zone && sh.zone.trim()) s.add(sh.zone.trim()); return Array.from(s); }
-    function activeShopZones() { const s = new Set(); for (const sh of DB.shops) s.add(zoneLbl(sh)); return Array.from(s); }
+    function allZones() {
+      const s = new Set(Array.isArray(DB.settings.zones) && DB.settings.zones.length ? DB.settings.zones : ['زون ١', 'زون ٢', 'زون ٣']);
+      for (const sh of DB.shops) if (sh.zone && sh.zone.trim()) s.add(sh.zone.trim());
+      return Array.from(s);
+    }
+    function activeShopZones() { const s = new Set(allZones()); for (const sh of DB.shops) s.add(zoneLbl(sh)); return Array.from(s); }
     function zoneColor(z, list) { return z === 'بدون زون' ? '#64748b' : ZONE_PALETTE[Math.max(0, list.filter((x) => x !== 'بدون زون').indexOf(z)) % ZONE_PALETTE.length]; }
 
     function isRepPresentToday(u) { return Boolean(u && u.role === 'rep' && u.attDate === todayKey() && u.present); }
@@ -235,7 +246,7 @@
       el.textContent = msg; w.appendChild(el); setTimeout(() => el.remove(), 3500);
     }
 
-    /* === DB & NORMALIZER (ALL QUANTITIES STRICTLY INTEGERS) === */
+    /* === DB & NORMALIZER === */
     const DB = { users: [], shops: [], products: [], deals: [], mats: [], cust: [], settings: defaultSettings(), audit: [] };
     function optNum(v) { if (v === '' || v === null || v === undefined) return ''; const n = parseNum(v); return Number.isFinite(n) && n >= 0 ? n : ''; }
     function normalizeDoc(col, doc) {
@@ -248,6 +259,7 @@
       if (col === 'deals') return { id: String(doc.id||''), shopId: String(doc.shopId||''), repId: String(doc.repId||''), productId: String(doc.productId||''), name: String(doc.name||''), qty: toInt(doc.qty), cost: Math.max(0,r2(doc.cost)), price: Math.max(0,r2(doc.price)), paid: r2(doc.paid), note: String(doc.note||''), ts: Number(doc.ts)||Date.now() };
       if (col === 'settings') return {
         tax: optNum(doc.tax), repEgp: optNum(doc.repEgp), waste: optNum(doc.waste !== undefined ? doc.waste : doc.owner),
+        zones: Array.isArray(doc.zones) && doc.zones.length ? doc.zones.map((z)=>String(z).trim()).filter(Boolean) : ['زون ١', 'زون ٢', 'زون ٣'],
         costItemsInit: true, costItems: Array.isArray(doc.costItems) ? doc.costItems.map((it)=>({id:String(it.id||uid('ci')),name:String(it.name||''),price:optNum(it.price)})) : (doc.costItemsInit ? [] : defaultCostItems()),
         splitsInit: true, profitSplits: Array.isArray(doc.profitSplits) ? doc.profitSplits.map((sp)=>({id:String(sp.id||uid('ps')),name:String(sp.name||''),pct:optNum(sp.pct),toMats:Boolean(sp.toMats)})) : (doc.splitsInit ? [] : defaultProfitSplits()),
         bonuses: Array.isArray(doc.bonuses) ? doc.bonuses.map((b)=>({id:String(b.id||uid('bn')),qty:Math.max(0,toInt(b.qty)),bonus:Math.max(0,r2(b.bonus))})).filter((b)=>b.qty>0&&b.bonus>0) : [],
@@ -256,79 +268,129 @@
       if (col === 'audit') return { id: String(doc.id||''), ts: Number(doc.ts)||Date.now(), actorId: String(doc.actorId||''), actorName: String(doc.actorName||''), type: String(doc.type||''), summary: String(doc.summary||'') };
       return doc;
     }
-    function normalizeMap(col, obj) {
-      if (col === 'settings') return normalizeDoc('settings', obj || {});
-      const arr = []; if (obj && typeof obj === 'object') for (const k of Object.keys(obj)) { const it = normalizeDoc(col, obj[k]); if (it && it.id) arr.push(it); }
-      if (col === 'deals' || col === 'audit') arr.sort((a, b) => b.ts - a.ts);
-      return arr;
+
+    /* === DUAL STORAGE: SUPABASE (REST + REALTIME WEBSOCKET) OR LOCAL INDEXEDDB === */
+    function getUrlCfg() {
+      let sbUrl = (DEFAULT_SUPABASE_URL||'').trim().replace(/\/+$/,''), sbKey = (DEFAULT_SUPABASE_KEY||'').trim();
+      try {
+        const p = new URLSearchParams(location.search);
+        const qs = (p.get('sb')||'').trim(), qk = (p.get('sbkey')||'').trim();
+        if (qs && /^https:\/\/[a-zA-Z0-9.-]+/.test(qs)) sbUrl = qs.replace(/\/+$/,'');
+        if (qk) sbKey = qk;
+      } catch (e) {}
+      return { sbUrl, sbKey };
     }
 
-    /* === STORAGE === */
-    function getUrlCfg() {
-      let dbUrl = (DEFAULT_FIREBASE_URL||'').trim().replace(/\/+$/,''), apiKey = (DEFAULT_FIREBASE_API_KEY||'').trim();
-      try { const p = new URLSearchParams(location.search), qd = (p.get('db')||'').trim(), qk = (p.get('key')||'').trim(); if (qd && /^https:\/\/[a-zA-Z0-9.-]+/.test(qd)) dbUrl = qd.replace(/\/+$/,''); if (qk) apiKey = qk; } catch (e) {}
-      return { dbUrl, apiKey };
-    }
     const Store = {
-      mode:'local', firebaseUrl:'', firebaseApiKey:'', idToken:'', refreshToken:'', needsCloudAuth:false, ready:false, loadedSet:new Set(), storageError:'', idb:null, bc:null, es:null,
-      rawTree:{users:{},shops:{},products:{},deals:{},mats:{},cust:{},settings:{},audit:{}}, listeners:[],
+      mode:'local', sbUrl:'', sbKey:'', ready:false, loadedSet:new Set(), storageError:'',
+      idb:null, bc:null, ws:null, wsHb:null, wsRef:1, listeners:[],
       onChange(fn){this.listeners.push(fn)}, emitChange(r){for(const fn of this.listeners)fn(r)},
-      authQ(){return this.idToken?'?auth='+encodeURIComponent(this.idToken):''},
-      async cloudSignIn(email, password){
-        const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+encodeURIComponent(this.firebaseApiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password,returnSecureToken:true})});
-        const d = await r.json(); if(!r.ok||!d.idToken) throw new Error((d.error&&d.error.message)||'فشل المصادقة');
-        this.idToken=d.idToken; this.refreshToken=d.refreshToken||''; this.needsCloudAuth=false;
-        const s=Session.get()||{}; Session.set(s.userId||'',{idToken:this.idToken,refreshToken:this.refreshToken});
+
+      sbHeaders(extra){
+        return Object.assign({ 'apikey': this.sbKey, 'Authorization': 'Bearer ' + this.sbKey, 'Content-Type': 'application/json' }, extra || {});
       },
-      async refreshCloudToken(){
-        if(!this.firebaseApiKey||!this.refreshToken)return false;
-        try{ const r=await fetch('https://securetoken.googleapis.com/v1/token?key='+encodeURIComponent(this.firebaseApiKey),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(this.refreshToken)}); const d=await r.json(); if(r.ok&&d.id_token){this.idToken=d.id_token;this.refreshToken=d.refresh_token||this.refreshToken;const s=Session.get()||{};if(s.userId)Session.set(s.userId,{idToken:this.idToken,refreshToken:this.refreshToken});return true;} }catch(e){} return false;
-      },
+
       async init(){
-        this.ready=false;this.loadedSet.clear();this.storageError='';this.needsCloudAuth=false;
-        const cfg=getUrlCfg();this.firebaseUrl=cfg.dbUrl;this.firebaseApiKey=cfg.apiKey;this.mode=this.firebaseUrl?'firebase':'local';
-        const s=Session.get();if(s&&s.idToken){this.idToken=s.idToken;this.refreshToken=s.refreshToken||'';}
-        if(this.es){try{this.es.close()}catch(e){}this.es=null;}
-        if(this.mode==='firebase'){if(this.firebaseApiKey&&this.refreshToken)await this.refreshCloudToken();await this.initFirebase();}
+        this.ready=false;this.loadedSet.clear();this.storageError='';
+        const cfg=getUrlCfg(); this.sbUrl=cfg.sbUrl; this.sbKey=cfg.sbKey;
+        this.mode=(this.sbUrl && this.sbKey)?'supabase':'local';
+        if(this.wsHb){clearInterval(this.wsHb);this.wsHb=null;}
+        if(this.ws){try{this.ws.close();}catch(e){}this.ws=null;}
+        if(this.mode==='supabase') await this.initSupabase();
         else await this.initIDB();
-        if(this.loadedSet.size===COLLECTIONS.length||this.needsCloudAuth)this.ready=true;
+        if(this.loadedSet.size===COLLECTIONS.length) this.ready=true;
       },
-      async initFirebase(){
+
+      async initSupabase(){
         try{
-          const all=await Promise.all(COLLECTIONS.map(async(col)=>{
-            const r=await fetch(this.firebaseUrl+'/'+col+'.json'+this.authQ(),{cache:'no-store'});
-            if(r.status===401||r.status===403)throw Object.assign(new Error('DENIED'),{code:401});
-            if(!r.ok)throw new Error('HTTP '+r.status);
-            const d=await r.json();this.loadedSet.add(col);return[col,d];
-          }));
-          for(const[col,d]of all){this.rawTree[col]=d||(col==='settings'?defaultSettings():{});DB[col]=normalizeMap(col,this.rawTree[col]);}
-          try{
-            const es=new EventSource(this.firebaseUrl+'/.json'+this.authQ());this.es=es;
-            const onEv=(ev,isP)=>{try{const p=JSON.parse(ev.data);if(p&&typeof p.path==='string'){this.applyPatch(p.path,p.data,isP);this.emitChange(true);}}catch(e){}};
-            es.addEventListener('put',(e)=>onEv(e,false));es.addEventListener('patch',(e)=>onEv(e,true));
-          }catch(e){}
+          for(const c of COLLECTIONS) DB[c] = (c==='settings') ? defaultSettings() : [];
+          let offset = 0; const limit = 1000;
+          while(true){
+            const res = await fetch(this.sbUrl + '/rest/v1/app_docs?select=col,id,data&limit=' + limit + '&offset=' + offset, { headers: this.sbHeaders(), cache: 'no-store' });
+            if(!res.ok){
+              const txt = await res.text().catch(()=>'');
+              throw new Error('HTTP ' + res.status + ' ' + txt.slice(0, 80));
+            }
+            const rows = await res.json();
+            for(const row of rows){
+              if(!COLLECTIONS.includes(row.col) || !row.data) continue;
+              const norm = normalizeDoc(row.col, row.data);
+              if(!norm) continue;
+              if(row.col==='settings') DB.settings = norm;
+              else if(norm.id) DB[row.col].push(norm);
+            }
+            if(rows.length < limit) break;
+            offset += limit;
+          }
+          DB.deals.sort((a,b)=>b.ts-a.ts);
+          DB.audit.sort((a,b)=>b.ts-a.ts);
+          for(const c of COLLECTIONS) this.loadedSet.add(c);
+          this.startSupabaseWS();
         }catch(err){
-          if(err&&err.code===401&&this.firebaseApiKey){this.needsCloudAuth=true;this.storageError='';}
-          else this.storageError='فشل الاتصال بالسحابة ('+(err.message||'')+')';
-          this.ready=true;
+          this.storageError = 'فشل الاتصال بـ Supabase (' + (err.message||'') + '). تأكد من الرابط والمفتاح وتشغيل كود SQL.';
+          this.ready = true;
         }
       },
-      applyPatch(path,data,isPatch){
-        const parts=path.split('/').filter(Boolean);
-        if(!parts.length){const root=data&&typeof data==='object'?data:{};for(const c of COLLECTIONS){this.rawTree[c]=root[c]||(c==='settings'?defaultSettings():{});DB[c]=normalizeMap(c,this.rawTree[c]);}return;}
-        const col=parts[0];if(!COLLECTIONS.includes(col))return;
-        if(parts.length===1){
-          if(isPatch&&data&&typeof data==='object'){if(!this.rawTree[col]||typeof this.rawTree[col]!=='object')this.rawTree[col]={};for(const k of Object.keys(data))if(data[k]===null)delete this.rawTree[col][k];else this.rawTree[col][k]=data[k];}
-          else this.rawTree[col]=data||(col==='settings'?defaultSettings():{});
-        }else{
-          let t=this.rawTree[col];if(!t||typeof t!=='object'){t={};this.rawTree[col]=t;}
-          for(let i=1;i<parts.length-1;i++){if(!t[parts[i]]||typeof t[parts[i]]!=='object'){if(data===null)return;t[parts[i]]={};}t=t[parts[i]];}
-          const last=parts[parts.length-1];
-          if(isPatch&&data&&typeof data==='object'){if(!t[last]||typeof t[last]!=='object')t[last]={};for(const k of Object.keys(data))if(data[k]===null)delete t[last][k];else t[last][k]=data[k];}
-          else{if(data===null)delete t[last];else t[last]=data;}
-        }
-        DB[col]=normalizeMap(col,this.rawTree[col]);
+
+      startSupabaseWS(){
+        try{
+          const wsUrl = this.sbUrl.replace(/^https:/,'wss:') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(this.sbKey) + '&vsn=1.0.0';
+          const ws = new WebSocket(wsUrl);
+          this.ws = ws;
+          ws.onopen = () => {
+            const ref1 = String(this.wsRef++);
+            ws.send(JSON.stringify({
+              topic: 'realtime:public:app_docs',
+              event: 'phx_join',
+              payload: {
+                config: {
+                  broadcast: { ack: false, self: false },
+                  presence: { key: '' },
+                  postgres_changes: [{ event: '*', schema: 'public', table: 'app_docs' }]
+                },
+                access_token: this.sbKey
+              },
+              ref: ref1, join_ref: ref1
+            }));
+            ws.send(JSON.stringify({ topic: 'realtime:public:app_docs', event: 'access_token', payload: { access_token: this.sbKey }, ref: String(this.wsRef++), join_ref: ref1 }));
+            if(this.wsHb) clearInterval(this.wsHb);
+            this.wsHb = setInterval(() => {
+              if(ws.readyState === 1) ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(this.wsRef++) }));
+            }, 25000);
+          };
+          ws.onmessage = (ev) => {
+            try{
+              const msg = JSON.parse(ev.data);
+              if(msg.event !== 'postgres_changes' || !msg.payload) return;
+              const pd = msg.payload.data || msg.payload;
+              const type = pd.type;
+              if((type === 'INSERT' || type === 'UPDATE') && pd.record){
+                const col = pd.record.col, raw = pd.record.data;
+                if(!COLLECTIONS.includes(col) || !raw) return;
+                const clean = normalizeDoc(col, raw); if(!clean) return;
+                if(col === 'settings') DB.settings = clean;
+                else {
+                  const i = DB[col].findIndex((x)=>x.id===clean.id);
+                  if(i>=0) DB[col][i] = clean; else DB[col].push(clean);
+                  if(col==='deals'||col==='audit') DB[col].sort((a,b)=>b.ts-a.ts);
+                }
+                this.emitChange(true);
+              } else if(type === 'DELETE' && pd.old_record){
+                const col = pd.old_record.col, id = pd.old_record.id;
+                if(col && COLLECTIONS.includes(col) && col !== 'settings') DB[col] = DB[col].filter((x)=>x.id!==id);
+                else if(id) for(const c of COLLECTIONS) if(c!=='settings') DB[c] = DB[c].filter((x)=>x.id!==id);
+                this.emitChange(true);
+              }
+            }catch(e){}
+          };
+          ws.onclose = () => {
+            if(this.ws === ws && this.mode === 'supabase'){
+              setTimeout(() => { if(this.mode === 'supabase') this.startSupabaseWS(); }, 4000);
+            }
+          };
+        }catch(e){}
       },
+
       openIDB(){return new Promise((res,rej)=>{const r=indexedDB.open('dist_app_shared_db_v3',1);r.onupgradeneeded=(e)=>{const db=e.target.result;for(const c of COLLECTIONS)if(!db.objectStoreNames.contains(c))db.createObjectStore(c,{keyPath:'id'});};r.onsuccess=(e)=>res(e.target.result);r.onerror=()=>rej(r.error);})},
       readIDB(col){return new Promise((res,rej)=>{const r=this.idb.transaction(col,'readonly').objectStore(col).getAll();r.onsuccess=()=>res(r.result||[]);r.onerror=()=>rej(r.error);})},
       async initIDB(){
@@ -353,41 +415,57 @@
           }
         }catch(err){this.storageError='فشل فتح التخزين المحلي';this.ready=true;}
       },
-      async fetchFreshDoc(col,id){
-        if(this.mode!=='firebase')return DB[col].find((x)=>x.id===id)||null;
-        const r=await fetch(this.firebaseUrl+'/'+col+'/'+encodeURIComponent(id)+'.json'+this.authQ(),{cache:'no-store'});
-        if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();return d?normalizeDoc(col,d):null;
+
+      async fetchFreshDoc(col, id){
+        if(this.mode !== 'supabase') return DB[col].find((x)=>x.id===id)||null;
+        const docId = col === 'settings' ? 'main' : id;
+        const r = await fetch(this.sbUrl + '/rest/v1/app_docs?col=eq.' + encodeURIComponent(col) + '&id=eq.' + encodeURIComponent(docId) + '&select=data', { headers: this.sbHeaders(), cache: 'no-store' });
+        if(!r.ok) throw new Error('HTTP ' + r.status);
+        const rows = await r.json();
+        return (rows && rows[0] && rows[0].data) ? normalizeDoc(col, rows[0].data) : null;
       },
-      async putDoc(col,doc){
-        const clean=normalizeDoc(col,doc);if(!clean)throw new Error('بيانات غير صالحة');
+
+      async putDoc(col, doc){
+        const clean = normalizeDoc(col, doc); if(!clean) throw new Error('بيانات غير صالحة');
+        const docId = col === 'settings' ? 'main' : clean.id;
         try{
-          if(this.mode==='firebase'){
-            const u=(col==='settings'?this.firebaseUrl+'/settings.json':this.firebaseUrl+'/'+col+'/'+encodeURIComponent(clean.id)+'.json')+this.authQ();
-            const r=await fetch(u,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(clean)});if(!r.ok)throw new Error('HTTP '+r.status);
-          }else{
-            const idbDoc=col==='settings'?Object.assign({id:'main'},clean):clean;
+          if(this.mode === 'supabase'){
+            const r = await fetch(this.sbUrl + '/rest/v1/app_docs?on_conflict=col,id', {
+              method: 'POST',
+              headers: this.sbHeaders({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
+              body: JSON.stringify([{ col, id: docId, data: clean, updated_at: new Date().toISOString() }])
+            });
+            if(!r.ok) throw new Error('HTTP ' + r.status);
+          } else {
+            const idbDoc = col==='settings' ? Object.assign({id:'main'},clean) : clean;
             await new Promise((res,rej)=>{const tx=this.idb.transaction(col,'readwrite');tx.objectStore(col).put(idbDoc);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});
-            if(this.bc)this.bc.postMessage({type:'sync',col});
+            if(this.bc) this.bc.postMessage({type:'sync',col});
           }
-          if(col==='settings')DB.settings=clean;else{const i=DB[col].findIndex((x)=>x.id===clean.id);if(i>=0)DB[col][i]=clean;else DB[col].push(clean);if(col==='deals'||col==='audit')DB[col].sort((a,b)=>b.ts-a.ts);}
-          this.storageError='';return clean;
+          if(col==='settings') DB.settings=clean;
+          else{const i=DB[col].findIndex((x)=>x.id===clean.id);if(i>=0)DB[col][i]=clean;else DB[col].push(clean);if(col==='deals'||col==='audit')DB[col].sort((a,b)=>b.ts-a.ts);}
+          this.storageError=''; return clean;
         }catch(err){this.storageError='فشل الحفظ: '+(err.message||'');showToast(this.storageError,'err');throw err;}
       },
-      async deleteDoc(col,id){
+
+      async deleteDoc(col, id){
         try{
-          if(this.mode==='firebase'){const r=await fetch(this.firebaseUrl+'/'+col+'/'+encodeURIComponent(id)+'.json'+this.authQ(),{method:'DELETE'});if(!r.ok)throw new Error('HTTP '+r.status);}
-          else{await new Promise((res,rej)=>{const tx=this.idb.transaction(col,'readwrite');tx.objectStore(col).delete(id);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});if(this.bc)this.bc.postMessage({type:'sync',col});}
-          DB[col]=DB[col].filter((x)=>x.id!==id);this.storageError='';
+          if(this.mode === 'supabase'){
+            const r = await fetch(this.sbUrl + '/rest/v1/app_docs?col=eq.' + encodeURIComponent(col) + '&id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: this.sbHeaders() });
+            if(!r.ok) throw new Error('HTTP ' + r.status);
+          } else {
+            await new Promise((res,rej)=>{const tx=this.idb.transaction(col,'readwrite');tx.objectStore(col).delete(id);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});
+            if(this.bc) this.bc.postMessage({type:'sync',col});
+          }
+          DB[col]=DB[col].filter((x)=>x.id!==id); this.storageError='';
         }catch(err){this.storageError='فشل الحذف: '+(err.message||'');showToast(this.storageError,'err');throw err;}
       }
     };
 
     async function logAudit(actor, type, summary) { try { await Store.putDoc('audit', { id: uid('aud'), ts: Date.now(), actorId: actor?actor.id:'system', actorName: actor?actor.name:'النظام', type, summary }); } catch (e) {} }
-    setInterval(() => { if (Store.mode === 'firebase' && Store.refreshToken) Store.refreshCloudToken(); }, 45 * 60 * 1000);
 
     const Session = {
       get(){try{const r=localStorage.getItem(SESSION_KEY);return r?JSON.parse(r):null}catch(e){return null}},
-      set(userId,ex){try{localStorage.setItem(SESSION_KEY,JSON.stringify(Object.assign({},this.get()||{},ex||{},{userId})))}catch(e){}},
+      set(userId){try{localStorage.setItem(SESSION_KEY,JSON.stringify({userId}))}catch(e){}},
       clear(){try{localStorage.removeItem(SESSION_KEY)}catch(e){}}
     };
     const AuthGuard = {
@@ -399,8 +477,7 @@
 
     /* === UI & INPUT PRESERVATION === */
     const UI = {
-      tab:null, invSub:'cartons', // 'cartons' | 'mats' | 'rates' | 'bonus'
-      shopSearch:'', selectedShopId:null, shopAction:'sale', showAddShop:false, editShopLoc:false,
+      tab:null, invSub:'cartons', shopSearch:'', selectedShopId:null, shopAction:'sale', showAddShop:false, editShopLoc:false,
       newShopDraft:{name:'',owner:'',phone:'',zone:'زون ١'}, gps:{status:'idle',lat:null,lng:null,err:'',source:''},
       mapZone:'ALL', mapShowRoute:true, mapView:null, mapPickMode:false, mapPickedLoc:null,
       routeStart:null, routeHeading:0, liveWatchId:null, lastLiveSyncTs:0, motoSimRaf:null, motoSimPos:null, roadRouteCache:null, gpsAutoTried:false,
@@ -432,10 +509,9 @@
     function scheduleRemoteRender(){if(isUserEditing()){pendingRemoteRender=true;return;}pendingRemoteRender=false;render();}
     setInterval(()=>{if(pendingRemoteRender&&!isUserEditing()){pendingRemoteRender=false;render();}},600);
 
-    /* === IN-PLACE LIVE SUMMARY UPDATES (NO RE-RENDER WHILE TYPING!) === */
+    /* === IN-PLACE LIVE SUMMARY UPDATES === */
     function updateSaleLiveDOM() {
-      const box = document.getElementById('sale-live-box'), user = getCurrentUser();
-      if (!box || !user) return;
+      const box = document.getElementById('sale-live-box'), user = getCurrentUser(); if (!box || !user) return;
       const sel = DB.cust.find((c) => c.repId === effRepId(user) && c.productId === UI.sale.productId) || null;
       const qVal = parseNum(UI.sale.qty), q = Number.isFinite(qVal) && qVal > 0 ? qVal : 0;
       const pVal = parseNum(UI.sale.price), pr = UI.sale.price !== '' && Number.isFinite(pVal) ? pVal : (sel ? sel.price : 0);
@@ -445,15 +521,10 @@
     }
     function updateRetLiveDOM() {
       const box = document.getElementById('ret-live-box'); if (!box) return;
-      const up = Number(box.getAttribute('data-unit-price')) || 0;
-      const qVal = parseNum(UI.ret.qty), q = Number.isFinite(qVal) && qVal > 0 ? qVal : 0;
+      const up = Number(box.getAttribute('data-unit-price')) || 0, qVal = parseNum(UI.ret.qty), q = Number.isFinite(qVal) && qVal > 0 ? qVal : 0;
       box.innerHTML = `<div class="row" style="justify-content:space-between;"><span>قيمة المرتجع (${esc(fmtMoney(up))}/و):</span><strong class="text-danger">${esc(fmtMoney(r2(q * up)))}</strong></div>`;
     }
-    function updateShopsListDOM() {
-      const slot = document.getElementById('shops-list-slot'), user = getCurrentUser();
-      if (!slot || !user) return;
-      slot.innerHTML = renderShopsCardsHTML(user);
-    }
+    function updateShopsListDOM() { const slot = document.getElementById('shops-list-slot'), user = getCurrentUser(); if (slot && user) slot.innerHTML = renderShopsCardsHTML(user); }
 
     /* === MOTORCYCLE + SMART SHORTEST ROAD ROUTING === */
     function motoIconHtml(heading, label, isLive) {
@@ -680,17 +751,16 @@
       try {
         if (UI.tab !== 'map') destroyLeaflet();
         if (!Store.ready) app.innerHTML = `<div class="loader-screen"><div class="spinner"></div><div style="font-weight:700;font-size:17px;">جاري تحميل البيانات...</div></div>`;
-        else if (Store.needsCloudAuth) app.innerHTML = `<div class="auth-wrap"><div class="card"><h2 style="margin:0 0 6px;">🛡️ مصادقة القاعدة</h2><form data-action="cloud-auth-login"><div class="field"><label>البريد الإلكتروني</label><input type="email" name="email" data-persist-key="cloud-email" required /></div><div class="field"><label>كلمة المرور</label><input type="password" name="password" data-persist-key="cloud-pass" required /></div><button type="submit" class="btn-primary btn-block">فتح الاتصال</button></form><div class="divider"></div><button type="button" class="btn-outline btn-block" data-action="open-db-config">تعديل الرابط</button></div></div>`;
-        else if (DB.users.length === 0) app.innerHTML = `<div class="auth-wrap">${renderErr()}<div class="card"><h2 style="margin:0 0 6px;">👋 أهلاً بك لأول مرة</h2><form data-action="setup-admin"><div class="field"><label>اسم الأدمن</label><input type="text" name="name" data-persist-key="setup-name" required /></div><div class="field"><label>الرقم السري (PIN - ٤ خانات+)</label><input type="password" name="pin" data-persist-key="setup-pin" minlength="4" inputmode="numeric" required /></div><button type="submit" class="btn-primary btn-block">إنشاء حساب الأدمن</button></form><div class="divider"></div><button type="button" class="btn-outline btn-block" data-action="open-db-config">☁️ ربط قاعدة بيانات سحابية</button></div></div>`;
+        else if (DB.users.length === 0) app.innerHTML = `<div class="auth-wrap">${renderErr()}<div class="card"><h2 style="margin:0 0 6px;">👋 أهلاً بك لأول مرة</h2><form data-action="setup-admin"><div class="field"><label>اسم الأدمن</label><input type="text" name="name" data-persist-key="setup-name" required /></div><div class="field"><label>الرقم السري (PIN - ٤ خانات+)</label><input type="password" name="pin" data-persist-key="setup-pin" minlength="4" inputmode="numeric" required /></div><button type="submit" class="btn-primary btn-block">إنشاء حساب الأدمن</button></form><div class="divider"></div><button type="button" class="btn-outline btn-block" data-action="open-db-config">🟢 ${Store.mode==='supabase'?'متصل بـ Supabase (إعدادات)':'ربط بـ Supabase (سحابي)'}</button></div></div>`;
         else {
           const u = getCurrentUser();
-          if (!u) { if (Session.get() && Session.get().userId) Session.clear(); const ls = AuthGuard.remainingSec(); app.innerHTML = `<div class="auth-wrap">${renderErr()}<div class="card"><h2 style="margin:0 0 6px;">🔐 تسجيل الدخول</h2>${ls>0?`<div class="alert-banner alert-danger">⏳ استنى ${esc(fmtInt(ls))} ثانية</div>`:''}<form data-action="login"><div class="field"><label>اسم المستخدم</label><input type="text" name="name" data-persist-key="login-name" required /></div><div class="field"><label>الرقم السري (PIN)</label><input type="password" name="pin" data-persist-key="login-pin" inputmode="numeric" required /></div><button type="submit" class="btn-primary btn-block">دخول</button></form><div class="divider"></div><div class="row" style="justify-content:space-between;"><span class="badge ${Store.mode==='firebase'?'badge-success':'badge-warning'}">${Store.mode==='firebase'?'🟢 سحابي':'🟡 محلي'}</span><button type="button" class="btn-ghost btn-sm" data-action="open-db-config">ربط قاعدة بيانات</button></div></div></div>`; }
+          if (!u) { if (Session.get() && Session.get().userId) Session.clear(); const ls = AuthGuard.remainingSec(); app.innerHTML = `<div class="auth-wrap">${renderErr()}<div class="card"><h2 style="margin:0 0 6px;">🔐 تسجيل الدخول</h2>${ls>0?`<div class="alert-banner alert-danger">⏳ استنى ${esc(fmtInt(ls))} ثانية</div>`:''}<form data-action="login"><div class="field"><label>اسم المستخدم</label><input type="text" name="name" data-persist-key="login-name" required /></div><div class="field"><label>الرقم السري (PIN)</label><input type="password" name="pin" data-persist-key="login-pin" inputmode="numeric" required /></div><button type="submit" class="btn-primary btn-block">دخول</button></form><div class="divider"></div><div class="row" style="justify-content:space-between;"><span class="badge ${Store.mode==='supabase'?'badge-success':'badge-warning'}">${Store.mode==='supabase'?'🟢 Supabase':'🟡 محلي'}</span><button type="button" class="btn-ghost btn-sm" data-action="open-db-config">ربط Supabase</button></div></div></div>`; }
           else app.innerHTML = renderShell(u);
         }
         renderModal();
         if (snap) restoreDOM(snap, opts.clearKeys);
         else if (opts.centerNav) { window.scrollTo(0, 0); requestAnimationFrame(centerNav); }
-        if (UI.tab === 'map' && Store.ready && !Store.needsCloudAuth && DB.users.length > 0 && getCurrentUser()) {
+        if (UI.tab === 'map' && Store.ready && DB.users.length > 0 && getCurrentUser()) {
           const cu = getCurrentUser(); if (cu.role === 'admin' || getRepTodayZone(cu)) requestAnimationFrame(mountLeaflet);
         }
       } finally { isRendering = false; }
@@ -713,7 +783,7 @@
       else if (UI.tab === 'inventory' && isA) body = renderInventory();
       else if (UI.tab === 'reports' && isA) body = renderReports();
       else if (UI.tab === 'settings' && isA) body = renderSettings(user);
-      return `<div class="top-shell"><header class="topbar"><div class="topbar-user"><span class="status-dot ${Store.mode==='firebase'?'cloud':'local'}"></span><span class="topbar-name">${esc(user.name)}</span><span class="topbar-role">• ${isA?'أدمن':'مندوب'}</span></div><button type="button" class="btn-logout" data-action="logout">خروج</button></header><nav class="top-nav">${tabs.map((t)=>`<button type="button" class="nav-item ${UI.tab===t.id?'active':''}" data-action="switch-tab" data-tab="${t.id}"><span class="nav-ico">${t.ico}</span><span class="nav-lbl">${t.lbl}</span></button>`).join('')}</nav></div><main class="main-wrap">${renderErr()}${body}</main>`;
+      return `<div class="top-shell"><header class="topbar"><div class="topbar-user"><span class="status-dot ${Store.mode==='supabase'?'cloud':'local'}"></span><span class="topbar-name">${esc(user.name)}</span><span class="topbar-role">• ${isA?'أدمن':'مندوب'}</span></div><button type="button" class="btn-logout" data-action="logout">خروج</button></header><nav class="top-nav">${tabs.map((t)=>`<button type="button" class="nav-item ${UI.tab===t.id?'active':''}" data-action="switch-tab" data-tab="${t.id}"><span class="nav-ico">${t.ico}</span><span class="nav-lbl">${t.lbl}</span></button>`).join('')}</nav></div><main class="main-wrap">${renderErr()}${body}</main>`;
     }
 
     function renderRepNoZoneNotice(user) {
@@ -721,10 +791,28 @@
       return `<div class="card" style="text-align:center;padding:24px 14px;"><div style="font-size:34px;margin-bottom:8px;">⏳</div><h3 style="margin:0 0 6px;">${pres ? 'لسه متحددتش الزون بتاعتك النهارده' : 'لسه متسجلش حضورك النهارده'}</h3><p class="small-note" style="margin:0;">الأدمن بيحدد الحضور والزون من صفحة المناديب عشان تفتحلك محلات الزون بتاعتك.</p></div>`;
     }
 
+    function renderQuickZoneAdder() {
+      const zones = allZones();
+      return `<div class="card-soft">
+        <form data-action="add-zone-quick" style="margin-bottom:8px;">
+          <div class="row-nowrap">
+            <input type="text" name="zone" class="flex-1" data-persist-key="quick-zone-name" placeholder="اسم زون جديدة (مثلاً: المعادي، مدينة نصر)..." required />
+            <button type="submit" class="btn-primary">+ زون</button>
+          </div>
+        </form>
+        <div class="row" style="gap:6px;">
+          ${zones.map((z)=>`<span class="badge badge-primary">${esc(z)} <button type="button" style="min-height:20px;padding:0 4px;background:transparent;color:var(--danger);font-size:12px;" data-action="del-zone" data-id="${esc(z)}" title="حذف">✕</button></span>`).join('')}
+        </div>
+      </div>`;
+    }
+
     function renderRepsAttendance() {
       const reps = DB.users.filter((u) => u.role === 'rep'), zones = allZones(), td = DB.deals.filter((d) => isToday(d.ts));
       const presentCount = reps.filter((r) => isRepPresentToday(r)).length;
-      return `<div class="card"><h3 class="card-title"><span>🛵 حضور وزونات المناديب النهارده</span><span class="badge badge-primary">${esc(fmtInt(presentCount))} / ${esc(fmtInt(reps.length))} حاضر</span></h3><p class="small-note" style="margin:0;">حدد مين حضر النهارده واختار الزون بتاعته — المندوب مش هيشوف غير محلات الزون دي بس.</p></div>
+      return `<div class="card"><h3 class="card-title"><span>🛵 حضور وزونات المناديب النهارده</span><span class="badge badge-primary">${esc(fmtInt(presentCount))} / ${esc(fmtInt(reps.length))} حاضر</span></h3>
+        <p class="small-note" style="margin:0 0 10px;">حدد مين حضر النهارده واختار الزون بتاعته — المندوب مش هيشوف غير محلات الزون دي بس.</p>
+        ${renderQuickZoneAdder()}
+        </div>
         ${!reps.length?`<div class="card" style="text-align:center;"><div class="small-note">مفيش مناديب لسه. ضيفهم من ⚙️ إعدادات.</div></div>`:reps.map((r)=>{
           const pres = isRepPresentToday(r), tz = pres ? (r.todayZone || '') : '';
           const custQty = DB.cust.filter((c)=>c.repId===r.id&&c.qty>0).reduce((a,b)=>a+toInt(b.qty),0);
@@ -765,15 +853,16 @@
     }
 
     function renderAddShopForm(user, onMap) {
-      const isA = user && user.role === 'admin', repZ = user ? getRepTodayZone(user) : '';
-      const defZ = (!isA && repZ && repZ !== 'ALL') ? repZ : (UI.newShopDraft.zone || 'زون ١');
+      const isA = user && user.role === 'admin', repZ = user ? getRepTodayZone(user) : '', zones = allZones();
+      const mapZ = (isA && UI.mapZone && UI.mapZone !== 'ALL') ? UI.mapZone : '';
+      const defZ = (!isA && repZ && repZ !== 'ALL') ? repZ : (mapZ || UI.newShopDraft.zone || zones[0] || 'زون ١');
       let lb = '<span class="badge badge-warning">⏳ جاري تحديد GPS...</span>';
       if (UI.gps.status === 'ok') lb = UI.gps.source === 'map' ? '<span class="badge badge-success">تم التحديد من الخريطة ✓</span>' : '<span class="badge badge-success">تم تحديد GPS ✓</span>';
       else if (UI.gps.status === 'err') lb = `<span class="badge badge-danger">⚠️ ${esc(UI.gps.err)}</span>`;
       return `<div class="${onMap?'card':'card-soft'}"><h3 class="card-title">🏪 محل جديد</h3><form data-action="create-shop">
         <div class="field"><label>اسم المحل</label><input type="text" name="name" data-persist-key="new-shop-name" data-action="draft-shop-input" value="${esc(UI.newShopDraft.name)}" required /></div>
         <div class="row"><div class="field flex-1"><label>صاحب المحل</label><input type="text" name="owner" data-persist-key="new-shop-owner" data-action="draft-shop-input" value="${esc(UI.newShopDraft.owner)}" required /></div><div class="field flex-1"><label>الهاتف</label><input type="tel" name="phone" data-persist-key="new-shop-phone" data-action="draft-shop-input" value="${esc(UI.newShopDraft.phone)}" required /></div></div>
-        ${isA?`<div class="field"><label>الزون</label><input type="text" name="zone" list="zone-dl" data-persist-key="new-shop-zone" data-action="draft-shop-input" value="${esc(defZ)}" required /><datalist id="zone-dl">${allZones().map((z)=>`<option value="${esc(z)}"></option>`).join('')}</datalist></div>`:`<input type="hidden" name="zone" value="${esc(defZ)}" />`}
+        ${isA?`<div class="field"><label>اختار الزون</label><select name="zone" data-persist-key="new-shop-zone" data-action="draft-shop-input">${zones.map((z)=>`<option value="${esc(z)}" ${z===defZ?'selected':''}>${esc(z)}</option>`).join('')}</select></div>`:`<input type="hidden" name="zone" value="${esc(defZ)}" />`}
         <div class="row" style="justify-content:space-between;margin-bottom:10px;">${lb}<div class="row"><button type="button" class="btn-outline btn-sm" data-action="retry-gps">📍 GPS</button><button type="button" class="btn-primary-soft btn-sm" data-action="pick-new-shop-on-map">🗺️ على الماب</button></div></div>
         <div class="row"><button type="submit" class="btn-success flex-1">حفظ المحل</button><button type="button" class="btn-outline flex-1" data-action="cancel-add-shop">إلغاء</button></div>
       </form></div>`;
@@ -781,7 +870,7 @@
 
     function renderShopDetail(user, shop) {
       const isA = user.role === 'admin', debt = getShopDebt(shop.id), vi = getVisitInfo(shop), deals = DB.deals.filter((d) => d.shopId === shop.id);
-      const hasC = shop.lat != null && shop.lng != null, gUrl = hasC ? safeUrl('https://www.google.com/maps?q=' + encodeURIComponent(shop.lat + ',' + shop.lng)) : '';
+      const hasC = shop.lat != null && shop.lng != null, gUrl = hasC ? safeUrl('https://www.google.com/maps?q=' + encodeURIComponent(shop.lat + ',' + shop.lng)) : '', zones = allZones();
       return `
         <div class="row" style="justify-content:space-between;margin-bottom:10px;"><button type="button" class="btn-outline" data-action="close-shop">➡️ رجوع</button>${isA?`<button type="button" class="btn-danger-soft" data-action="delete-shop" data-id="${esc(shop.id)}">🗑️ حذف</button>`:''}</div>
         <div class="card" style="border-right:4px solid ${vi.color};">
@@ -789,8 +878,11 @@
             <div><h2 style="margin:0 0 4px;">🏪 ${esc(shop.name)}</h2><div class="row" style="gap:6px;margin-bottom:4px;"><span class="badge badge-primary">📍 ${esc(zoneLbl(shop))}</span><span class="badge ${vi.cls}">${esc(vi.label)}</span></div><div class="small-note">👤 ${esc(shop.owner)} | 📞 <a href="${esc(safeTel(shop.phone))}" style="color:var(--primary);text-decoration:none;font-weight:700;">${esc(shop.phone)}</a></div></div>
             <div style="text-align:left;"><div class="small-note">الأجل</div><div style="font-size:20px;font-weight:800;" class="${debt>0.005?'text-danger':'text-success'}">${esc(fmtMoney(debt))}</div></div>
           </div>
-          <div class="row" style="margin-top:10px;">${hasC?`<a class="btn btn-outline btn-sm flex-1" href="${esc(gUrl)}" target="_blank" rel="noopener">📍 خرائط جوجل</a>`:''}${isA?`<button type="button" class="btn-primary-soft btn-sm flex-1" data-action="toggle-edit-shop-loc">✏️ تعديل الزون/الموقع</button>`:''}</div>
-          ${isA&&UI.editShopLoc?`<form data-action="save-shop-zone-loc" data-id="${esc(shop.id)}" class="card-soft" style="margin-top:10px;margin-bottom:0;"><div class="field"><label>الزون</label><input type="text" name="zone" list="zone-el" data-persist-key="edit-shop-zone" value="${esc(shop.zone||'زون ١')}" required /><datalist id="zone-el">${allZones().map((z)=>`<option value="${esc(z)}"></option>`).join('')}</datalist></div><div class="row" style="margin-bottom:8px;"><button type="button" class="btn-outline btn-sm flex-1" data-action="update-shop-gps-now" data-id="${esc(shop.id)}">📍 تحديث GPS</button><button type="button" class="btn-primary-soft btn-sm flex-1" data-action="pick-edit-shop-on-map" data-id="${esc(shop.id)}">🗺️ على الماب</button></div><button type="submit" class="btn-success btn-sm btn-block">حفظ</button></form>`:''}
+          <div class="row" style="margin-top:10px;">
+            ${hasC?`<a class="btn btn-outline btn-sm flex-1" href="${esc(gUrl)}" target="_blank" rel="noopener">📍 خرائط جوجل</a>`:''}
+            ${isA?`<select class="flex-1" data-action="quick-shop-zone" data-id="${esc(shop.id)}">${zones.map((z)=>`<option value="${esc(z)}" ${zoneLbl(shop)===z?'selected':''}>زون: ${esc(z)}</option>`).join('')}</select>`:''}
+            ${isA?`<button type="button" class="btn-primary-soft btn-sm" data-action="pick-edit-shop-on-map" data-id="${esc(shop.id)}">🗺️ الموقع</button>`:''}
+          </div>
         </div>
         <div class="subtabs">
           <button type="button" class="subtab-btn ${UI.shopAction==='sale'?'active':''}" data-action="set-shop-action" data-val="sale">🛒 بيع</button>
@@ -862,7 +954,8 @@
           <h3 style="margin:0;">🗺️ خريطة الشوارع ${!isA?`<span class="badge badge-primary">${esc(repZ==='ALL'?'كل الزونات':repZ)}</span>`:''}</h3>
           <div class="row"><button type="button" class="${UI.liveWatchId!=null?'btn-success':'btn-outline'} btn-sm" data-action="toggle-live-moto">${UI.liveWatchId!=null?'🏍️ تتبع حي':'📍 موقعي / تتبع'}</button>${!UI.mapPickMode?`<button type="button" class="btn-primary btn-sm" data-action="start-map-add-shop">+ محل</button>`:''}</div>
         </div>
-        ${isA?`<div class="subtabs" style="margin-bottom:8px;"><button type="button" class="subtab-btn ${UI.mapZone==='ALL'?'active':''}" data-action="set-map-zone" data-val="ALL">الكل (${esc(fmtInt(gpsAll.length))})</button>${az.map((z)=>`<button type="button" class="subtab-btn ${UI.mapZone===z?'active':''}" data-action="set-map-zone" data-val="${esc(z)}">${esc(z)} (${esc(fmtInt(gpsAll.filter((s)=>zoneLbl(s)===z).length))})</button>`).join('')}</div>`:''}
+        ${isA?`<form data-action="add-zone-quick" style="margin-bottom:8px;"><div class="row-nowrap"><input type="text" name="zone" class="flex-1" data-persist-key="quick-zone-map" placeholder="إضافة زون جديدة سريعاً (مثلاً: المعادي)..." required /><button type="submit" class="btn-success-soft">+ زون</button></div></form>
+        <div class="subtabs" style="margin-bottom:8px;"><button type="button" class="subtab-btn ${UI.mapZone==='ALL'?'active':''}" data-action="set-map-zone" data-val="ALL">الكل (${esc(fmtInt(gpsAll.length))})</button>${az.map((z)=>`<button type="button" class="subtab-btn ${UI.mapZone===z?'active':''}" data-action="set-map-zone" data-val="${esc(z)}">${esc(z)} (${esc(fmtInt(gpsAll.filter((s)=>zoneLbl(s)===z).length))})</button>`).join('')}</div>`:''}
         ${UI.mapPickMode?`<div class="alert-banner alert-info row" style="justify-content:space-between;margin-bottom:8px;"><span>🎯 اضغط على الشارع لتحديد موقع المحل</span><button type="button" class="btn-outline btn-sm" data-action="cancel-map-pick">إلغاء</button></div>`:''}
         ${typeof L!=='undefined'?`<div class="real-map-wrap ${UI.mapPickMode?'picking':''}"><div id="leaflet-map"></div><div class="uber-hud" id="uber-map-hud"></div></div>`:`<div class="alert-banner alert-warning">⚠️ تأكد من الإنترنت لظهور الخريطة.</div>`}
         <div class="row" style="justify-content:space-between;margin-top:8px;"><span class="small-note">🟢 حديث · 🟡 ٤-٧ ي · 🔴 +٧ ي &nbsp;|&nbsp; اضغط ع المحل لفتحه</span><button type="button" class="btn-outline btn-sm" data-action="toggle-map-route">${UI.mapShowRoute?'👁️ إخفاء الخط':'🧭 إظهار الخط'}</button></div>
@@ -918,57 +1011,44 @@
         ${reps.map((r)=>{const it=DB.cust.filter((c)=>c.repId===r.id&&c.qty>0);let v=0;for(const x of it)v+=toInt(x.qty)*x.price;return`<div class="card"><h3 class="card-title"><span>👤 ${esc(r.name)}</span><span class="badge badge-primary">${esc(fmtMoney(v))}</span></h3>${!it.length?`<div class="small-note">مفيش عهدة.</div>`:`<div class="table-wrap" data-scroll-key="cust-${esc(r.id)}"><table><thead><tr><th>النوع</th><th>الكمية</th><th>السعر</th><th>القيمة</th></tr></thead><tbody>${it.map((c)=>{const p=DB.products.find((x)=>x.id===c.productId);return`<tr><td><strong>${esc(p?p.name:'صنف')}</strong></td><td>${esc(fmtInt(c.qty))}</td><td>${esc(fmtMoney(c.price))}</td><td>${esc(fmtMoney(toInt(c.qty)*c.price))}</td></tr>`;}).join('')}</tbody></table></div>`}</div>`;}).join('')}`;
     }
 
-    /* === INVENTORY SPLIT INTO 4 CLEAN SUB-TABS === */
     function renderInventory() {
       const sub = UI.invSub || 'cartons';
-      return `
-        <div class="subtabs">
-          <button type="button" class="subtab-btn ${sub==='cartons'?'active':''}" data-action="set-inv-sub" data-val="cartons">📦 الكراتين</button>
-          <button type="button" class="subtab-btn ${sub==='mats'?'active':''}" data-action="set-inv-sub" data-val="mats">🧪 الخامات</button>
-          <button type="button" class="subtab-btn ${sub==='rates'?'active':''}" data-action="set-inv-sub" data-val="rates">📊 النسب والتكاليف</button>
-          <button type="button" class="subtab-btn ${sub==='bonus'?'active':''}" data-action="set-inv-sub" data-val="bonus">🏆 البونص</button>
-        </div>
-        ${sub==='cartons'?renderInvCartons():''}
-        ${sub==='mats'?renderInvMats():''}
-        ${sub==='rates'?renderInvRates():''}
-        ${sub==='bonus'?renderInvBonus():''}
-      `;
+      return `<div class="subtabs">
+        <button type="button" class="subtab-btn ${sub==='cartons'?'active':''}" data-action="set-inv-sub" data-val="cartons">📦 الكراتين</button>
+        <button type="button" class="subtab-btn ${sub==='mats'?'active':''}" data-action="set-inv-sub" data-val="mats">🧪 الخامات</button>
+        <button type="button" class="subtab-btn ${sub==='rates'?'active':''}" data-action="set-inv-sub" data-val="rates">📊 النسب والتكاليف</button>
+        <button type="button" class="subtab-btn ${sub==='bonus'?'active':''}" data-action="set-inv-sub" data-val="bonus">🏆 البونص</button>
+      </div>
+      ${sub==='cartons'?renderInvCartons():''}${sub==='mats'?renderInvMats():''}${sub==='rates'?renderInvRates():''}${sub==='bonus'?renderInvBonus():''}`;
     }
 
     function renderInvCartons() {
-      const ed = UI.editingProductId ? DB.products.find((p) => p.id === UI.editingProductId) : null;
-      const cpc = calcCostPerCarton(DB.settings);
-      return `
-        <div class="card"><h3 class="card-title">${ed?'✏️ تعديل كرتونة':'➕ إضافة نوع كرتونة'}</h3><form data-action="save-product">
-          <div class="field"><label>اسم الكرتونة</label><input type="text" name="name" data-persist-key="prod-name" value="${ed?esc(ed.name):''}" placeholder="مثال: كرتونة زيت ١٠٠ مل" required /></div>
-          <div class="row"><div class="field flex-1"><label>سعر البيع (ج.م)</label><input type="number" step="0.01" min="0" inputmode="decimal" name="price" data-persist-key="prod-price" value="${ed?esc(ed.price):''}" placeholder="200" required /></div><div class="field flex-1"><label>الرصيد (عدد صحيح)</label><input type="number" step="1" min="0" inputmode="numeric" name="stock" data-persist-key="prod-stock" value="${ed?esc(toInt(ed.stock)):''}" placeholder="0" /></div></div>
-          <div class="row"><button type="submit" class="btn-primary flex-1">${ed?'حفظ التعديل':'+ إضافة'}</button>${ed?`<button type="button" class="btn-outline flex-1" data-action="cancel-edit-product">إلغاء</button>`:''}</div>
-        </form></div>
-
-        <div class="card"><h3 class="card-title">🏭 مخزون الكراتين (${esc(fmtInt(DB.products.length))})</h3>
-          ${!DB.products.length?`<div class="small-note">مفيش أنواع كراتين لسه.</div>`:DB.products.map((p)=>`<div class="card-soft">
-            <div class="row" style="justify-content:space-between;align-items:flex-start;"><div><strong style="font-size:16px;">${esc(p.name)}</strong><div class="small-note">بيع: <strong>${esc(fmtMoney(p.price))}</strong> | تكلفة: ${esc(fmtMoney(cpc>0?cpc:p.cost))}</div></div><span class="badge ${p.stock<=0?'badge-danger':'badge-success'}">متاح: ${esc(fmtInt(p.stock))}</span></div>
-            <form data-action="manufacture-prod" data-id="${esc(p.id)}" style="margin:8px 0;"><div class="row-nowrap"><input type="number" step="1" min="1" inputmode="numeric" name="count" class="flex-1" data-persist-key="mfg-count-${esc(p.id)}" placeholder="عدد الكراتين المراد إضافتها" required /><button type="submit" class="btn-primary">+ إنتاج</button></div></form>
-            <div class="row"><button type="button" class="btn-outline btn-sm flex-1" data-action="open-prod-count" data-id="${esc(p.id)}">جرد</button><button type="button" class="btn-outline btn-sm flex-1" data-action="edit-product" data-id="${esc(p.id)}">تعديل</button><button type="button" class="btn-danger-soft btn-sm" data-action="delete-product" data-id="${esc(p.id)}">حذف</button></div>
-            ${UI.prodCountModal&&UI.prodCountModal.prodId===p.id?`<form data-action="submit-prod-count" data-id="${esc(p.id)}" class="card" style="margin-top:8px;margin-bottom:0;"><div class="field"><label>الرصيد الفعلي</label><input type="number" step="1" min="0" inputmode="numeric" name="stock" data-persist-key="prod-count-val" value="${esc(toInt(p.stock))}" required /></div><div class="row"><button type="submit" class="btn-primary btn-sm flex-1">حفظ</button><button type="button" class="btn-outline btn-sm flex-1" data-action="close-prod-count">إلغاء</button></div></form>`:''}
-          </div>`).join('')}
-        </div>`;
+      const ed = UI.editingProductId ? DB.products.find((p) => p.id === UI.editingProductId) : null, cpc = calcCostPerCarton(DB.settings);
+      return `<div class="card"><h3 class="card-title">${ed?'✏️ تعديل كرتونة':'➕ إضافة نوع كرتونة'}</h3><form data-action="save-product">
+        <div class="field"><label>اسم الكرتونة</label><input type="text" name="name" data-persist-key="prod-name" value="${ed?esc(ed.name):''}" placeholder="مثال: كرتونة زيت ١٠٠ مل" required /></div>
+        <div class="row"><div class="field flex-1"><label>سعر البيع (ج.م)</label><input type="number" step="0.01" min="0" inputmode="decimal" name="price" data-persist-key="prod-price" value="${ed?esc(ed.price):''}" placeholder="200" required /></div><div class="field flex-1"><label>الرصيد (عدد صحيح)</label><input type="number" step="1" min="0" inputmode="numeric" name="stock" data-persist-key="prod-stock" value="${ed?esc(toInt(ed.stock)):''}" placeholder="0" /></div></div>
+        <div class="row"><button type="submit" class="btn-primary flex-1">${ed?'حفظ التعديل':'+ إضافة'}</button>${ed?`<button type="button" class="btn-outline flex-1" data-action="cancel-edit-product">إلغاء</button>`:''}</div>
+      </form></div>
+      <div class="card"><h3 class="card-title">🏭 مخزون الكراتين (${esc(fmtInt(DB.products.length))})</h3>
+        ${!DB.products.length?`<div class="small-note">مفيش أنواع كراتين لسه.</div>`:DB.products.map((p)=>`<div class="card-soft">
+          <div class="row" style="justify-content:space-between;align-items:flex-start;"><div><strong style="font-size:16px;">${esc(p.name)}</strong><div class="small-note">بيع: <strong>${esc(fmtMoney(p.price))}</strong> | تكلفة: ${esc(fmtMoney(cpc>0?cpc:p.cost))}</div></div><span class="badge ${p.stock<=0?'badge-danger':'badge-success'}">متاح: ${esc(fmtInt(p.stock))}</span></div>
+          <form data-action="manufacture-prod" data-id="${esc(p.id)}" style="margin:8px 0;"><div class="row-nowrap"><input type="number" step="1" min="1" inputmode="numeric" name="count" class="flex-1" data-persist-key="mfg-count-${esc(p.id)}" placeholder="عدد الكراتين المراد إضافتها" required /><button type="submit" class="btn-primary">+ إنتاج</button></div></form>
+          <div class="row"><button type="button" class="btn-outline btn-sm flex-1" data-action="open-prod-count" data-id="${esc(p.id)}">جرد</button><button type="button" class="btn-outline btn-sm flex-1" data-action="edit-product" data-id="${esc(p.id)}">تعديل</button><button type="button" class="btn-danger-soft btn-sm" data-action="delete-product" data-id="${esc(p.id)}">حذف</button></div>
+          ${UI.prodCountModal&&UI.prodCountModal.prodId===p.id?`<form data-action="submit-prod-count" data-id="${esc(p.id)}" class="card" style="margin-top:8px;margin-bottom:0;"><div class="field"><label>الرصيد الفعلي</label><input type="number" step="1" min="0" inputmode="numeric" name="stock" data-persist-key="prod-count-val" value="${esc(toInt(p.stock))}" required /></div><div class="row"><button type="submit" class="btn-primary btn-sm flex-1">حفظ</button><button type="button" class="btn-outline btn-sm flex-1" data-action="close-prod-count">إلغاء</button></div></form>`:''}
+        </div>`).join('')}
+      </div>`;
     }
 
     function renderInvMats() {
       const fin = calcSummary(DB.deals, DB.settings), totMatIn = r2(fin.matFromCost + fin.matFromSplits), spent = Number(DB.settings.matsSpent) || 0, netMat = r2(totMatIn - spent);
       if (DB.products.length && !DB.products.some((p) => p.id === UI.recipeProductId)) UI.recipeProductId = DB.products[0].id;
       const selP = DB.products.find((p) => p.id === UI.recipeProductId), selR = selP && Array.isArray(selP.recipe) ? selP.recipe : [];
-      return `
-        <div class="card"><h3 class="card-title"><span>💰 رصيد الخامات وإعادة التدوير</span><span class="badge ${netMat>=0?'badge-success':'badge-danger'}">المتاح: ${esc(fmtMoney(netMat))}</span></h3>
-          <div class="card-soft small-note" style="margin-bottom:0;">من بند الخامات: <strong>${esc(fmtMoney(fin.matFromCost))}</strong> | إعادة التدوير: <strong>${esc(fmtMoney(fin.matFromSplits))}</strong> | مشتريات: <strong class="text-danger">${esc(fmtMoney(spent))}</strong></div>
-        </div>
-
+      return `<div class="card"><h3 class="card-title"><span>💰 رصيد الخامات وإعادة التدوير</span><span class="badge ${netMat>=0?'badge-success':'badge-danger'}">المتاح: ${esc(fmtMoney(netMat))}</span></h3>
+        <div class="card-soft small-note" style="margin-bottom:0;">من بند الخامات: <strong>${esc(fmtMoney(fin.matFromCost))}</strong> | إعادة التدوير: <strong>${esc(fmtMoney(fin.matFromSplits))}</strong> | مشتريات: <strong class="text-danger">${esc(fmtMoney(spent))}</strong></div></div>
         <div class="card"><h3 class="card-title">🧪 الخامات (${esc(fmtInt(DB.mats.length))})</h3>
           <form data-action="add-mat" style="margin-bottom:10px;"><div class="row" style="margin-bottom:8px;"><input type="text" name="name" class="flex-1" data-persist-key="mat-name" placeholder="اسم الخامة" required /><input type="text" name="unit" style="width:110px;" data-persist-key="mat-unit" placeholder="الوحدة" required /></div><div class="row-nowrap"><input type="number" step="1" min="0" inputmode="numeric" name="qty" class="flex-1" data-persist-key="mat-qty" placeholder="الرصيد (صحيح)" required /><input type="number" step="any" min="0" inputmode="decimal" name="cost" class="flex-1" data-persist-key="mat-cost" placeholder="التكلفة" required /><button type="submit" class="btn-primary">+ خامة</button></div></form>
           ${DB.mats.map((m)=>`<div class="card-soft"><div class="row" style="justify-content:space-between;"><div><strong>${esc(m.name)}</strong><div class="small-note">تكلفة: ${esc(fmtCost(m.cost))} / ${esc(m.unit)}</div></div><span class="badge ${m.qty<=0?'badge-danger':'badge-success'}">${esc(fmtInt(m.qty))} ${esc(m.unit)}</span></div><div class="row" style="margin-top:8px;"><button type="button" class="btn-success-soft btn-sm flex-1" data-action="open-mat-buy" data-id="${esc(m.id)}">+ شراء</button><button type="button" class="btn-outline btn-sm flex-1" data-action="open-mat-count" data-id="${esc(m.id)}">جرد</button><button type="button" class="btn-danger-soft btn-sm" data-action="delete-mat" data-id="${esc(m.id)}">حذف</button></div>${UI.matModal&&UI.matModal.matId===m.id?renderMatModal(m):''}</div>`).join('')}
         </div>
-
         <div class="card"><div class="row" style="justify-content:space-between;"><h3 style="margin:0;">🔗 وصفات الكراتين (اختياري)</h3><button type="button" class="btn-outline btn-sm" data-action="toggle-recipes-box">${UI.showRecipesBox?'إخفاء':'فتح'}</button></div>
           ${UI.showRecipesBox&&DB.products.length?`<div style="margin-top:12px;"><div class="field"><label>اختار الكرتونة</label><select data-persist-key="recipe-prod-sel" data-action="change-recipe-prod">${DB.products.map((p)=>`<option value="${esc(p.id)}" ${p.id===UI.recipeProductId?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>${selR.map((r)=>{const m=DB.mats.find((x)=>x.id===r.matId);return`<div class="card-soft row" style="justify-content:space-between;"><span><strong>${esc(m?m.name:'خامة')}</strong>: ${esc(fmtInt(r.amt))} ${esc(m?m.unit:'')}</span><button type="button" class="btn-danger-soft btn-sm" data-action="del-recipe-item" data-prod="${esc(selP.id)}" data-mat="${esc(r.matId)}">حذف</button></div>`;}).join('')}${DB.mats.length?`<form data-action="add-recipe-item" data-id="${esc(selP.id)}"><div class="row-nowrap"><select name="matId" class="flex-1" data-persist-key="recipe-mat-sel">${DB.mats.map((m)=>`<option value="${esc(m.id)}">${esc(m.name)} (${esc(m.unit)})</option>`).join('')}</select><input type="number" step="1" min="1" inputmode="numeric" name="amt" style="width:100px;" data-persist-key="recipe-amt" placeholder="الكمية" required /><button type="submit" class="btn-success">+</button></div></form>`:''}</div>`:''}
         </div>`;
@@ -976,35 +1056,28 @@
 
     function renderInvRates() {
       const ci = DB.settings.costItems || [], cpc = calcCostPerCarton(DB.settings), ps = DB.settings.profitSplits || [], psSum = r2(ps.reduce((a, b) => a + (Number(b.pct) || 0), 0));
-      return `
-        <div class="card"><h3 class="card-title"><span>💰 بنود تكلفة الكرتونة (بالجنيه)</span><span class="badge badge-primary">إجمالي: ${esc(fmtMoney(cpc))}</span></h3>
-          <form data-action="save-cost-items">${ci.map((it,i)=>`<div class="card-soft"><div class="row-nowrap"><input type="text" class="flex-1" data-ci-name="${esc(it.id)}" data-persist-key="ci-name-${esc(it.id)}" value="${esc(it.name)}" placeholder="بند ${i+1}" required /><input type="number" step="0.01" min="0" inputmode="decimal" style="width:115px;" data-ci-price="${esc(it.id)}" data-persist-key="ci-price-${esc(it.id)}" value="${it.price===''?'':esc(it.price)}" placeholder="ج.م" /><button type="button" class="btn-danger-soft btn-sm" data-action="del-cost-item" data-id="${esc(it.id)}">✕</button></div></div>`).join('')}<button type="submit" class="btn-primary btn-block">💾 حفظ البنود</button></form>
-          <div class="divider"></div>
-          <form data-action="add-cost-item"><div class="row-nowrap"><input type="text" name="name" class="flex-1" data-persist-key="new-ci-name" placeholder="بند جديد" required /><input type="number" step="0.01" min="0" inputmode="decimal" name="price" style="width:110px;" data-persist-key="new-ci-price" placeholder="ج.م" /><button type="submit" class="btn-success-soft">+ إضافة</button></div></form>
-        </div>
-
+      return `<div class="card"><h3 class="card-title"><span>💰 بنود تكلفة الكرتونة (بالجنيه)</span><span class="badge badge-primary">إجمالي: ${esc(fmtMoney(cpc))}</span></h3>
+        <form data-action="save-cost-items">${ci.map((it,i)=>`<div class="card-soft"><div class="row-nowrap"><input type="text" class="flex-1" data-ci-name="${esc(it.id)}" data-persist-key="ci-name-${esc(it.id)}" value="${esc(it.name)}" placeholder="بند ${i+1}" required /><input type="number" step="0.01" min="0" inputmode="decimal" style="width:115px;" data-ci-price="${esc(it.id)}" data-persist-key="ci-price-${esc(it.id)}" value="${it.price===''?'':esc(it.price)}" placeholder="ج.م" /><button type="button" class="btn-danger-soft btn-sm" data-action="del-cost-item" data-id="${esc(it.id)}">✕</button></div></div>`).join('')}<button type="submit" class="btn-primary btn-block">💾 حفظ البنود</button></form>
+        <div class="divider"></div>
+        <form data-action="add-cost-item"><div class="row-nowrap"><input type="text" name="name" class="flex-1" data-persist-key="new-ci-name" placeholder="بند جديد" required /><input type="number" step="0.01" min="0" inputmode="decimal" name="price" style="width:110px;" data-persist-key="new-ci-price" placeholder="ج.م" /><button type="submit" class="btn-success-soft">+ إضافة</button></div></form></div>
         <div class="card"><h3 class="card-title">📊 النسب والعمولات</h3><form data-action="save-settings">
           <div class="row"><div class="field flex-1"><label>الضريبة (%)</label><input type="number" step="0.01" min="0" inputmode="decimal" name="tax" data-persist-key="set-tax" value="${DB.settings.tax===''?'':esc(DB.settings.tax)}" placeholder="%" /></div><div class="field flex-1"><label>الهالك (%)</label><input type="number" step="0.01" min="0" inputmode="decimal" name="waste" data-persist-key="set-waste" value="${DB.settings.waste===''?'':esc(DB.settings.waste)}" placeholder="%" /></div></div>
           <div class="field"><label>عمولة المندوب بالجنيه (ج.م / كرتونة)</label><input type="number" step="0.01" min="0" inputmode="decimal" name="repEgp" data-persist-key="set-rep-egp" value="${DB.settings.repEgp===''?'':esc(DB.settings.repEgp)}" placeholder="ج.م" /></div>
           <button type="submit" class="btn-primary btn-block">حفظ النسب</button>
         </form></div>
-
         <div class="card"><h3 class="card-title"><span>📈 توزيع المتبقي (%)</span><span class="badge ${psSum>100?'badge-danger':'badge-primary'}">المجموع: ${esc(fmtNum(psSum))}%</span></h3>
           <form data-action="save-splits">${ps.map((sp)=>`<div class="card-soft"><div class="row-nowrap" style="margin-bottom:6px;"><input type="text" class="flex-1" data-ps-name="${esc(sp.id)}" data-persist-key="ps-name-${esc(sp.id)}" value="${esc(sp.name)}" required /><input type="number" step="0.01" min="0" inputmode="decimal" style="width:95px;" data-ps-pct="${esc(sp.id)}" data-persist-key="ps-pct-${esc(sp.id)}" value="${sp.pct===''?'':esc(sp.pct)}" placeholder="%" /><button type="button" class="btn-danger-soft btn-sm" data-action="del-split" data-id="${esc(sp.id)}">✕</button></div><label class="row" style="gap:8px;font-size:13px;color:var(--muted);cursor:pointer;"><input type="checkbox" data-ps-tomats="${esc(sp.id)}" data-persist-key="ps-tomats-${esc(sp.id)}" ${sp.toMats?'checked':''} /><span>يتضاف على رصيد الخامات</span></label></div>`).join('')}<button type="submit" class="btn-primary btn-block">💾 حفظ التوزيع</button></form>
           <div class="divider"></div>
-          <form data-action="add-split"><div class="row-nowrap"><input type="text" name="name" class="flex-1" data-persist-key="new-ps-name" placeholder="خانة جديدة" required /><input type="number" step="0.01" min="0" inputmode="decimal" name="pct" style="width:95px;" data-persist-key="new-ps-pct" placeholder="%" required /><button type="submit" class="btn-success-soft">+ إضافة</button></div></form>
-        </div>`;
+          <form data-action="add-split"><div class="row-nowrap"><input type="text" name="name" class="flex-1" data-persist-key="new-ps-name" placeholder="خانة جديدة" required /><input type="number" step="0.01" min="0" inputmode="decimal" name="pct" style="width:95px;" data-persist-key="new-ps-pct" placeholder="%" required /><button type="submit" class="btn-success-soft">+ إضافة</button></div></form></div>`;
     }
 
     function renderInvBonus() {
       const bonuses = DB.settings.bonuses || [];
-      return `
-        <div class="card"><h3 class="card-title">🏆 بونص المناديب</h3>
-          <p class="small-note" style="margin-top:0;">يبدأ العد من الصفر للبونص التاني بمجرد تحقيق البونص اللي قبله.</p>
-          ${!bonuses.length?`<div class="small-note" style="margin-bottom:10px;">مفيش بونص لسه.</div>`:`<div style="margin-bottom:10px;">${bonuses.map((b,i)=>`<div class="card-soft row" style="justify-content:space-between;"><div><span class="badge badge-primary">${esc(fmtInt(i+1))}</span> <strong>بيع ${esc(fmtInt(b.qty))} كرتونة</strong> <span class="text-success" style="font-weight:800;">← ${esc(fmtMoney(b.bonus))}</span></div><button type="button" class="btn-danger-soft btn-sm" data-action="del-bonus" data-id="${esc(b.id)}">حذف</button></div>`).join('')}</div>
-          <label class="row card-soft" style="gap:8px;font-size:13.5px;cursor:pointer;"><input type="checkbox" data-action="toggle-repeat-bonus" data-persist-key="repeat-last-bonus" ${DB.settings.repeatLastBonus?'checked':''} /><span>🔁 تكرار آخر مستوى تلقائياً بعد تحقيقه</span></label>`}
-          <form data-action="add-bonus"><div class="row-nowrap"><input type="number" step="1" min="1" inputmode="numeric" name="qty" class="flex-1" data-persist-key="bonus-qty" placeholder="الكمية (صحيح)" required /><input type="number" step="0.01" min="1" inputmode="decimal" name="bonus" class="flex-1" data-persist-key="bonus-amt" placeholder="البونص ج.م" required /><button type="submit" class="btn-success">+ إضافة</button></div></form>
-        </div>`;
+      return `<div class="card"><h3 class="card-title">🏆 بونص المناديب</h3>
+        <p class="small-note" style="margin-top:0;">يبدأ العد من الصفر للبونص التاني بمجرد تحقيق البونص اللي قبله.</p>
+        ${!bonuses.length?`<div class="small-note" style="margin-bottom:10px;">مفيش بونص لسه.</div>`:`<div style="margin-bottom:10px;">${bonuses.map((b,i)=>`<div class="card-soft row" style="justify-content:space-between;"><div><span class="badge badge-primary">${esc(fmtInt(i+1))}</span> <strong>بيع ${esc(fmtInt(b.qty))} كرتونة</strong> <span class="text-success" style="font-weight:800;">← ${esc(fmtMoney(b.bonus))}</span></div><button type="button" class="btn-danger-soft btn-sm" data-action="del-bonus" data-id="${esc(b.id)}">حذف</button></div>`).join('')}</div>
+        <label class="row card-soft" style="gap:8px;font-size:13.5px;cursor:pointer;"><input type="checkbox" data-action="toggle-repeat-bonus" data-persist-key="repeat-last-bonus" ${DB.settings.repeatLastBonus?'checked':''} /><span>🔁 تكرار آخر مستوى تلقائياً بعد تحقيقه</span></label>`}
+        <form data-action="add-bonus"><div class="row-nowrap"><input type="number" step="1" min="1" inputmode="numeric" name="qty" class="flex-1" data-persist-key="bonus-qty" placeholder="الكمية (صحيح)" required /><input type="number" step="0.01" min="1" inputmode="decimal" name="bonus" class="flex-1" data-persist-key="bonus-amt" placeholder="البونص ج.م" required /><button type="submit" class="btn-success">+ إضافة</button></div></form></div>`;
     }
 
     function renderMatModal(m) {
@@ -1016,9 +1089,8 @@
     function renderReports() {
       const deals = getReportDeals(), fin = calcSummary(deals, DB.settings), byP = new Map(), reps = DB.users.filter((u) => u.role === 'rep');
       for (const d of deals) { const c = calcDeal(d, DB.settings); if (d.qty !== 0 && d.productId) { const p = byP.get(d.productId) || { name: d.name, qty: 0, sales: 0, profit: 0 }; p.qty += toInt(d.qty); p.sales += c.total; p.profit += c.profit; byP.set(d.productId, p); } }
-      return `
-        <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px;"><h3 style="margin:0;">📊 التقارير المالية</h3><button type="button" class="btn-success btn-sm" data-action="export-csv">📥 تصدير CSV</button></div>
-          <div class="subtabs" style="margin-bottom:0;"><button type="button" class="subtab-btn ${UI.reportPeriod==='all'?'active':''}" data-action="set-report-period" data-val="all">الكل</button><button type="button" class="subtab-btn ${UI.reportPeriod==='today'?'active':''}" data-action="set-report-period" data-val="today">النهارده</button><button type="button" class="subtab-btn ${UI.reportPeriod==='month'?'active':''}" data-action="set-report-period" data-val="month">هذا الشهر</button></div></div>
+      return `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px;"><h3 style="margin:0;">📊 التقارير المالية</h3><button type="button" class="btn-success btn-sm" data-action="export-csv">📥 تصدير CSV</button></div>
+        <div class="subtabs" style="margin-bottom:0;"><button type="button" class="subtab-btn ${UI.reportPeriod==='all'?'active':''}" data-action="set-report-period" data-val="all">الكل</button><button type="button" class="subtab-btn ${UI.reportPeriod==='today'?'active':''}" data-action="set-report-period" data-val="today">النهارده</button><button type="button" class="subtab-btn ${UI.reportPeriod==='month'?'active':''}" data-action="set-report-period" data-val="month">هذا الشهر</button></div></div>
         <div class="stats-grid">
           <div class="stat-box"><div class="stat-label">المبيعات (${esc(fmtInt(fin.totalNetQty))} ك)</div><div class="stat-val text-primary">${esc(fmtMoney(fin.totalSales))}</div></div>
           <div class="stat-box"><div class="stat-label">إجمالي التكاليف</div><div class="stat-val">${esc(fmtMoney(fin.totalCosts))}</div></div>
@@ -1038,18 +1110,27 @@
 
     function renderSettings(cu) {
       if (UI.settingsSub !== 'users' && UI.settingsSub !== 'security') UI.settingsSub = 'users';
-      let shareUrl = ''; if (Store.mode === 'firebase') { shareUrl = location.origin + location.pathname + '?db=' + encodeURIComponent(Store.firebaseUrl); if (Store.firebaseApiKey) shareUrl += '&key=' + encodeURIComponent(Store.firebaseApiKey); }
+      let shareUrl = ''; if (Store.mode === 'supabase') shareUrl = location.origin + location.pathname + '?sb=' + encodeURIComponent(Store.sbUrl) + '&sbkey=' + encodeURIComponent(Store.sbKey);
       return `<div class="subtabs"><button type="button" class="subtab-btn ${UI.settingsSub==='users'?'active':''}" data-action="set-settings-sub" data-val="users">👤 المستخدمين</button><button type="button" class="subtab-btn ${UI.settingsSub==='security'?'active':''}" data-action="set-settings-sub" data-val="security">🛡️ الأمان والمراقبة</button></div>
         ${UI.settingsSub==='users'?`<div class="card"><h3 class="card-title">👤 إضافة مندوب جديد</h3><form data-action="add-rep"><div class="field"><label>اسم المندوب</label><input type="text" name="name" data-persist-key="rep-name" required /></div><div class="field"><label>الرقم السري (PIN - ٤ خانات+)</label><input type="password" name="pin" minlength="4" data-persist-key="rep-pin" inputmode="numeric" required /></div><button type="submit" class="btn-primary btn-block">+ إضافة مندوب</button></form></div>
           <div class="card"><h3 class="card-title">المستخدمين (${esc(fmtInt(DB.users.length))})</h3>${DB.users.map((u)=>`<div class="card-soft"><div class="row" style="justify-content:space-between;"><div><strong>${esc(u.name)}</strong> <span class="badge ${u.role==='admin'?'badge-primary':'badge-success'}">${u.role==='admin'?'أدمن':'مندوب'}</span><div class="small-note">PIN: مشفّر 🔒</div></div><div class="row"><button type="button" class="btn-outline btn-sm" data-action="open-pin-edit" data-id="${esc(u.id)}">تغيير PIN</button>${u.id!==cu.id?`<button type="button" class="btn-danger-soft btn-sm" data-action="delete-user" data-id="${esc(u.id)}">حذف</button>`:''}</div></div>${UI.pinEditUserId===u.id?`<form data-action="submit-pin-edit" data-id="${esc(u.id)}" class="card" style="margin-top:8px;margin-bottom:0;"><div class="field"><label>PIN جديد</label><input type="password" name="pin" minlength="4" data-persist-key="edit-pin-val" inputmode="numeric" required /></div><div class="row"><button type="submit" class="btn-primary btn-sm flex-1">حفظ</button><button type="button" class="btn-outline btn-sm flex-1" data-action="close-pin-edit">إلغاء</button></div></form>`:''}</div>`).join('')}</div>
-          <div class="card"><h3 class="card-title">☁️ المشاركة والسحابة</h3><div class="small-note" style="margin-bottom:10px;">الحالة: <strong>${Store.mode==='firebase'?'متصل بسحابة Firebase':'تخزين محلي (IndexedDB)'}</strong></div>${shareUrl?`<div class="field"><label>رابط المشاركة</label><input type="text" readonly value="${esc(shareUrl)}" data-persist-key="share-url-box" /></div>`:''}<div class="row"><button type="button" class="btn-outline flex-1" data-action="open-db-config">إعداد السحابة</button>${shareUrl?`<button type="button" class="btn-primary flex-1" data-action="copy-share-url">نسخ الرابط</button>`:''}</div></div>`
+          <div class="card"><h3 class="card-title">🟢 الربط بـ Supabase والمشاركة</h3><div class="small-note" style="margin-bottom:10px;">الحالة: <strong>${Store.mode==='supabase'?'متصل بـ Supabase (مباشر) ✓':'تخزين محلي (IndexedDB)'}</strong></div>${shareUrl?`<div class="field"><label>رابط المشاركة للمناديب</label><input type="text" readonly value="${esc(shareUrl)}" data-persist-key="share-url-box" /></div>`:''}<div class="row"><button type="button" class="btn-outline flex-1" data-action="open-db-config">إعداد Supabase</button>${shareUrl?`<button type="button" class="btn-primary flex-1" data-action="copy-share-url">نسخ الرابط</button>`:''}</div></div>`
         :`<div class="card"><h3 class="card-title">💾 النسخ الاحتياطي</h3><button type="button" class="btn-primary btn-block" data-action="export-backup-json">📥 تحميل نسخة احتياطية (JSON)</button></div>
           <div class="card"><h3 class="card-title">🛡️ سجل المراقبة (${esc(fmtInt(DB.audit.slice(0,100).length))})</h3>${!DB.audit.length?`<div class="small-note">مفيش حركات.</div>`:`<div class="table-wrap" data-scroll-key="aud"><table><thead><tr><th>الوقت</th><th>المستخدم</th><th>العملية</th><th>التفاصيل</th></tr></thead><tbody>${DB.audit.slice(0,100).map((a)=>`<tr><td>${esc(fmtDT(a.ts))}</td><td><strong>${esc(a.actorName)}</strong></td><td><span class="badge badge-primary">${esc(a.type)}</span></td><td>${esc(a.summary)}</td></tr>`).join('')}</tbody></table></div>`}</div>`}`;
     }
 
     function renderModal() {
       const root = document.getElementById('modal-root'); if (!root) return;
-      if (UI.modal === 'dbConfig') root.innerHTML = `<div class="modal-backdrop"><div class="modal-box"><h3 style="margin:0 0 8px;">☁️ ربط قاعدة بيانات سحابية</h3><form data-action="save-db-config"><div class="field"><label>رابط Firebase RTDB</label><input type="url" name="url" value="${esc(Store.firebaseUrl)}" placeholder="https://your-project-default-rtdb.firebaseio.com" /></div><div class="field"><label>Web API Key (اختياري)</label><input type="text" name="apiKey" value="${esc(Store.firebaseApiKey)}" placeholder="AIzaSy..." /></div><div class="row"><button type="submit" class="btn-primary flex-1">اتصال</button><button type="button" class="btn-outline flex-1" data-action="close-modal">إغلاق</button></div></form></div></div>`;
+      if (UI.modal === 'dbConfig') root.innerHTML = `<div class="modal-backdrop"><div class="modal-box">
+        <h3 style="margin:0 0 8px;">🟢 ربط قاعدة بيانات Supabase</h3>
+        <p class="small-note" style="margin-top:0;">1) انسخ كود SQL ده وشغّله مرة واحدة في Supabase SQL Editor:</p>
+        <pre class="sql-pre">${esc(SUPABASE_SQL)}</pre>
+        <button type="button" class="btn-outline btn-sm btn-block" style="margin-bottom:12px;" data-action="copy-sql">📋 نسخ كود SQL</button>
+        <form data-action="save-db-config">
+          <div class="field"><label>Supabase Project URL (سيبه فاضي للوضع المحلي)</label><input type="url" name="url" value="${esc(Store.sbUrl)}" placeholder="https://xxxxx.supabase.co" /></div>
+          <div class="field"><label>Supabase Anon / Public Key</label><input type="text" name="key" value="${esc(Store.sbKey)}" placeholder="eyJ..." /></div>
+          <div class="row"><button type="submit" class="btn-primary flex-1">اتصال وحفظ</button><button type="button" class="btn-outline flex-1" data-action="close-modal">إغلاق</button></div>
+        </form></div></div>`;
       else if (UI.modal === 'confirm' && UI.confirmData) root.innerHTML = `<div class="modal-backdrop"><div class="modal-box"><h3 style="margin:0 0 8px;">تأكيد</h3><p style="margin:0 0 16px;">${esc(UI.confirmData.message)}</p><div class="row"><button type="button" class="btn-danger flex-1" data-action="confirm-yes">نعم</button><button type="button" class="btn-outline flex-1" data-action="close-modal">إلغاء</button></div></div></div>`;
       else root.innerHTML = '';
     }
@@ -1074,7 +1155,7 @@
       a.href = u; a.download = 'نسخة_احتياطية_' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(u); showToast('تم التحميل ✓', 'ok');
     }
 
-    /* === EVENTS (NO RE-RENDER ON TYPING!) === */
+    /* === EVENTS === */
     async function runSafe(fn) { if (busySubmit) return; busySubmit = true; try { await fn(); } catch (e) {} finally { busySubmit = false; } }
     document.addEventListener('input', (e) => {
       lastInputTs = Date.now(); const t = e.target, a = t.getAttribute('data-action');
@@ -1094,14 +1175,18 @@
       else if (a === 'ret-prod-change') { UI.ret.productId = t.value; render(); }
       else if (a === 'cust-field-change') { if (t.name === 'repId') UI.custForm.repId = t.value; if (t.name === 'productId') UI.custForm.productId = t.value; render(); }
       else if (a === 'change-recipe-prod') { UI.recipeProductId = t.value; render(); }
+      else if (a === 'quick-shop-zone' && user && user.role === 'admin') {
+        const sh = DB.shops.find((s) => s.id === id); if (!sh) return;
+        const z = t.value;
+        runSafe(async () => { await Store.putDoc('shops', Object.assign({}, sh, { zone: z })); await logAudit(user, 'تعديل زون', sh.name + ' → ' + z); showToast('تم نقل المحل إلى ' + z + ' ✓', 'ok'); render(); });
+      }
       else if (a === 'change-rep-zone' && user && user.role === 'admin') {
         const rep = DB.users.find((u) => u.id === id); if (!rep) return;
         const z = t.value;
         runSafe(async () => {
           await Store.putDoc('users', Object.assign({}, rep, { attDate: todayKey(), present: Boolean(z), todayZone: z }));
           await logAudit(user, 'زون مندوب', rep.name + ' ← ' + (z || 'بدون زون'));
-          showToast(z ? 'تم فتح ' + (z==='ALL'?'كل الزونات':z) + ' لـ ' + rep.name + ' ✓' : 'تم إلغاء الزون', 'ok');
-          render();
+          showToast(z ? 'تم فتح ' + (z==='ALL'?'كل الزونات':z) + ' لـ ' + rep.name + ' ✓' : 'تم إلغاء الزون', 'ok'); render();
         });
       }
       else if (a === 'toggle-repeat-bonus' && user && user.role === 'admin') runSafe(async () => { await Store.putDoc('settings', Object.assign({}, DB.settings, { repeatLastBonus: t.checked })); showToast(t.checked ? 'تم تفعيل التكرار ✓' : 'تم الإيقاف', 'ok'); render(); });
@@ -1116,9 +1201,14 @@
       if (a === 'open-db-config') { UI.modal = 'dbConfig'; renderModal(); }
       else if (a === 'close-modal') { UI.modal = null; UI.confirmData = null; renderModal(); }
       else if (a === 'confirm-yes') { const fn = UI.confirmData && UI.confirmData.onYes; UI.modal = null; UI.confirmData = null; renderModal(); if (fn) fn(); }
+      else if (a === 'copy-sql') { navigator.clipboard?.writeText(SUPABASE_SQL).then(() => showToast('تم نسخ كود SQL ✓', 'ok'), () => showToast('انسخ الكود يدوياً', 'info')); }
       else if (a === 'logout') { if (user) logAudit(user, 'خروج', 'تسجيل خروج'); if (UI.liveWatchId != null) { navigator.geolocation.clearWatch(UI.liveWatchId); UI.liveWatchId = null; } destroyLeaflet(); Session.clear(); UI.tab = null; UI.selectedShopId = null; render({ fresh: true }); }
       else if (a === 'switch-tab') { UI.tab = btn.getAttribute('data-tab'); UI.selectedShopId = null; UI.mapPickMode = false; render({ fresh: true, centerNav: true }); }
       else if (a === 'set-inv-sub') { UI.invSub = btn.getAttribute('data-val'); UI.editingProductId = null; UI.matModal = null; UI.prodCountModal = null; render({ fresh: true }); }
+      else if (a === 'del-zone' && user && user.role === 'admin') {
+        const zones = allZones(); if (zones.length <= 1) { showToast('لازم تسيب زون واحدة على الأقل', 'err'); return; }
+        runSafe(async () => { await Store.putDoc('settings', Object.assign({}, DB.settings, { zones: zones.filter((z) => z !== id) })); showToast('تم حذف ' + id, 'ok'); render(); });
+      }
       else if (a === 'toggle-rep-present' && user && user.role === 'admin') {
         const rep = DB.users.find((u) => u.id === id); if (!rep) return;
         const nextPres = !isRepPresentToday(rep);
@@ -1140,26 +1230,11 @@
       else if (a === 'open-shop') { UI.selectedShopId = id; UI.shopAction = 'sale'; UI.editShopLoc = false; UI.sale = { repId: '', productId: '', qty: 1, price: '', paid: '', note: '' }; UI.ret = { productId: '', qty: 1, cash: '', note: '' }; render({ fresh: true }); }
       else if (a === 'map-open-shop') { UI.selectedShopId = id; UI.tab = 'shops'; UI.shopAction = 'sale'; UI.editShopLoc = false; render({ fresh: true, centerNav: true }); }
       else if (a === 'close-shop') { UI.selectedShopId = null; UI.editShopLoc = false; render({ fresh: true }); }
-      else if (a === 'toggle-edit-shop-loc') { UI.editShopLoc = !UI.editShopLoc; render(); }
-      else if (a === 'update-shop-gps-now') { const sh = DB.shops.find((s) => s.id === id); if (sh) requestGPS((lat, lng) => runSafe(async () => { await Store.putDoc('shops', Object.assign({}, sh, { lat, lng })); await logAudit(user, 'تحديث موقع', sh.name); showToast('تم التحديث ✓', 'ok'); render(); })); }
       else if (a === 'pick-edit-shop-on-map') { UI.selectedShopId = id; UI.tab = 'map'; UI.mapPickMode = 'editShop'; const sh = DB.shops.find((s) => s.id === id); UI.mapPickedLoc = (sh && sh.lat != null && sh.lng != null) ? { lat: sh.lat, lng: sh.lng } : null; if (UI.mapPickedLoc) UI.mapView = { lat: UI.mapPickedLoc.lat, lng: UI.mapPickedLoc.lng, zoom: 16 }; render({ fresh: true, centerNav: true }); }
       else if (a === 'set-shop-action') { UI.shopAction = btn.getAttribute('data-val'); render({ fresh: true }); }
       else if (a === 'pick-sale-prod') { const ci = DB.cust.find((c) => c.repId === effRepId(user) && c.productId === id); UI.sale.productId = id; UI.sale.price = ci ? String(ci.price) : ''; UI.sale.qty = 1; UI.sale.paid = ''; render({ clearKeys: ['sale-qty','sale-price','sale-paid'] }); }
-      else if (a === 'sale-qty-step') {
-        const step = Number(btn.getAttribute('data-step')) || 0;
-        const curr = toInt(parseNum(UI.sale.qty) || 0);
-        const next = Math.max(1, curr + step);
-        UI.sale.qty = next;
-        const inp = document.querySelector('[data-persist-key="sale-qty"]'); if (inp) inp.value = String(next);
-        updateSaleLiveDOM();
-      }
-      else if (a === 'sale-pay-full') {
-        const ci = DB.cust.find((c) => c.repId === effRepId(user) && c.productId === UI.sale.productId), pr = UI.sale.price !== '' ? (parseNum(UI.sale.price) || 0) : (ci ? ci.price : 0);
-        const q = toInt(parseNum(UI.sale.qty) || 0), full = r2(q * pr);
-        UI.sale.paid = String(full);
-        const inp = document.querySelector('[data-persist-key="sale-paid"]'); if (inp) inp.value = String(full);
-        updateSaleLiveDOM();
-      }
+      else if (a === 'sale-qty-step') { const step = Number(btn.getAttribute('data-step')) || 0, next = Math.max(1, toInt(parseNum(UI.sale.qty) || 0) + step); UI.sale.qty = next; const inp = document.querySelector('[data-persist-key="sale-qty"]'); if (inp) inp.value = String(next); updateSaleLiveDOM(); }
+      else if (a === 'sale-pay-full') { const ci = DB.cust.find((c) => c.repId === effRepId(user) && c.productId === UI.sale.productId), pr = UI.sale.price !== '' ? (parseNum(UI.sale.price) || 0) : (ci ? ci.price : 0), full = r2(toInt(parseNum(UI.sale.qty) || 0) * pr); UI.sale.paid = String(full); const inp = document.querySelector('[data-persist-key="sale-paid"]'); if (inp) inp.value = String(full); updateSaleLiveDOM(); }
       else if (a === 'delete-shop' && user && user.role === 'admin') {
         const sh = DB.shops.find((s) => s.id === id);
         askConfirm('حذف محل "' + (sh?sh.name:'') + '" وكل عملياته؟', () => runSafe(async () => {
@@ -1222,17 +1297,24 @@
       const a = form.getAttribute('data-action'), id = form.getAttribute('data-id'), user = getCurrentUser();
 
       if (a === 'save-db-config') {
-        const url = (form.querySelector('[name="url"]').value||'').trim().replace(/\/+$/,''), apiKey = (form.querySelector('[name="apiKey"]').value||'').trim();
-        if (url && !/^https:\/\/[a-zA-Z0-9.-]+/.test(url)) { showToast('رابط غير صحيح', 'err'); return; }
+        const url = (form.querySelector('[name="url"]').value||'').trim().replace(/\/+$/,''), key = (form.querySelector('[name="key"]').value||'').trim();
+        if (url && (!/^https:\/\/[a-zA-Z0-9.-]+/.test(url) || !key)) { showToast('اكتب رابط Supabase والـ Anon Key', 'err'); return; }
         UI.modal = null; renderModal();
-        let nh = location.pathname; if (url) { nh += '?db=' + encodeURIComponent(url); if (apiKey) nh += '&key=' + encodeURIComponent(apiKey); }
-        history.replaceState(null, '', nh); Session.clear(); Store.idToken = ''; Store.refreshToken = '';
+        let nh = location.pathname; if (url && key) nh += '?sb=' + encodeURIComponent(url) + '&sbkey=' + encodeURIComponent(key);
+        history.replaceState(null, '', nh); Session.clear();
         UI.tab = null; UI.selectedShopId = null; Store.ready = false; render({ fresh: true });
-        Store.init().then(() => { showToast(url ? 'تم الاتصال بالسحابة' : 'الوضع المحلي', 'ok'); render({ fresh: true }); });
+        Store.init().then(() => { showToast(url ? 'تم الاتصال بـ Supabase ✓' : 'الوضع المحلي', 'ok'); render({ fresh: true }); });
       }
-      else if (a === 'cloud-auth-login') {
-        const em = (form.querySelector('[name="email"]').value||'').trim(), pw = form.querySelector('[name="password"]').value||'';
-        runSafe(async () => { try { await Store.cloudSignIn(em, pw); Store.ready = false; render({ fresh: true }); await Store.init(); showToast('تم التحقق ✓', 'ok'); render({ fresh: true }); } catch (err) { showToast('فشل المصادقة: ' + (err.message||''), 'err'); } });
+      else if (a === 'add-zone-quick' && user && user.role === 'admin') {
+        const z = (form.querySelector('[name="zone"]').value || '').trim(); if (!z) return;
+        const curr = allZones(); if (curr.includes(z)) { showToast('الزون دي موجودة بالفعل', 'info'); return; }
+        runSafe(async () => {
+          await Store.putDoc('settings', Object.assign({}, DB.settings, { zones: curr.concat([z]) }));
+          await logAudit(user, 'زون جديدة', z);
+          UI.mapZone = z;
+          showToast('تمت إضافة ' + z + ' ✓', 'ok');
+          render({ clearKeys: ['quick-zone-name', 'quick-zone-map'] });
+        });
       }
       else if (a === 'setup-admin') {
         const nm = (form.querySelector('[name="name"]').value||'').trim(), pn = (form.querySelector('[name="pin"]').value||'').trim();
@@ -1253,13 +1335,9 @@
         runSafe(async () => {
           const now = Date.now();
           await Store.putDoc('shops', { id: uid('s'), name: nm, owner: ow, phone: ph, zone: zn, lat: UI.gps.status === 'ok' ? UI.gps.lat : null, lng: UI.gps.status === 'ok' ? UI.gps.lng : null, by: user.id, lastVisitTs: now });
-          await logAudit(user, 'محل جديد', nm + ' (' + zn + ')'); UI.showAddShop = false; UI.mapPickMode = false; UI.mapPickedLoc = null; UI.newShopDraft = { name: '', owner: '', phone: '', zone: 'زون ١' };
+          await logAudit(user, 'محل جديد', nm + ' (' + zn + ')'); UI.showAddShop = false; UI.mapPickMode = false; UI.mapPickedLoc = null; UI.newShopDraft = { name: '', owner: '', phone: '', zone: zn };
           showToast('تم حفظ المحل ✓', 'ok'); render({ clearKeys: ['new-shop-name','new-shop-owner','new-shop-phone','new-shop-zone'] });
         });
-      }
-      else if (a === 'save-shop-zone-loc' && user) {
-        const sh = DB.shops.find((s) => s.id === id), zn = (form.querySelector('[name="zone"]').value||'').trim() || 'زون ١';
-        if (sh) runSafe(async () => { await Store.putDoc('shops', Object.assign({}, sh, { zone: zn })); await logAudit(user, 'تعديل زون', sh.name + ' → ' + zn); UI.editShopLoc = false; showToast('تم الحفظ ✓', 'ok'); render(); });
       }
       else if (a === 'auto-cluster-zones' && user && user.role === 'admin') {
         const k = Math.max(2, Math.min(6, toInt(parseNum(form.querySelector('[name="k"]').value)) || 3)), gps = DB.shops.filter((s) => s.lat != null && s.lng != null);
