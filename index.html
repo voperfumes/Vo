@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>نظام إدارة التوزيع والمخزون ERP</title>
+  <title>نظام إدارة التوزيع والمخزون </title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <style>
@@ -148,7 +148,7 @@
     .btn-block { width: 100%; }
     .btn-sm { min-height: 38px; padding: 6px 12px; font-size: 13px; }
     .qty-stepper { display: flex; align-items: stretch; gap: 6px; }
-    .qty-stepper button { min-width: 46px; font-size: 20px; font-weight: 800; min-height: 40px; }
+    .qty-stepper button { min-width: 48px; font-size: 20px; font-weight: 800; min-height: 40px; }
     .qty-stepper input { text-align: center; font-size: 18px; font-weight: 800; min-height: 40px; }
     .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); }
     table { width: 100%; border-collapse: collapse; min-width: 440px; font-size: 13.5px; }
@@ -201,9 +201,6 @@
   (function () {
     'use strict';
 
-    /* =====================================================================
-       CONFIG & PERMISSION DEFAULTS
-    ===================================================================== */
     const DEFAULT_SUPABASE_URL = 'https://yubuotrzplejceoqabzm.supabase.co';
     const DEFAULT_SUPABASE_KEY = 'sb_publishable_7Lz1l28Glh_skPYMOlRhmg_5EC-_uJ0';
     const SESSION_KEY = 'dist_app_session_v1';
@@ -216,7 +213,7 @@
       { id: 'return', label: '↩️ مرتجعات' },
       { id: 'visit', label: '📍 تسجيل زيارات' },
       { id: 'map', label: '🗺️ الخريطة والزونات' },
-      { id: 'route', label: '🧭 خط السير' },
+      { id: 'route', label: '🧭 خط السير الذكي' },
       { id: 'mysales', label: '📊 مبيعاتي اليومية' },
       { id: 'custody', label: '🚚 العهدة' },
       { id: 'settle', label: '💰 تسليم الكاش' },
@@ -224,44 +221,20 @@
       { id: 'reports', label: '📈 التقارير' }
     ];
 
-    function defaultRepPerms() {
-      return ['sell', 'collect', 'return', 'visit', 'map', 'route', 'mysales', 'settle'];
-    }
-    function defaultCostItems() {
-      return [
-        { id: 'ci_1', name: 'كرتون', price: '' },
-        { id: 'ci_2', name: 'عمالة وإيجار', price: '' },
-        { id: 'ci_3', name: 'خامات', price: '' }
-      ];
-    }
-    function defaultProfitSplits() {
-      return [
-        { id: 'ps_1', name: 'صناديق', pct: 10, toMats: false },
-        { id: 'ps_2', name: 'تطوير', pct: 10, toMats: false },
-        { id: 'ps_3', name: 'مكسب', pct: 10, toMats: false },
-        { id: 'ps_4', name: 'دعاية', pct: 10, toMats: false },
-        { id: 'ps_5', name: 'إعادة تدوير', pct: 50, toMats: true }
-      ];
-    }
+    function defaultRepPerms() { return ['sell', 'collect', 'return', 'visit', 'map', 'route', 'mysales', 'settle']; }
+    function defaultCostItems() { return [{ id: 'ci_1', name: 'كرتون', price: '' }, { id: 'ci_2', name: 'عمالة وإيجار', price: '' }, { id: 'ci_3', name: 'خامات', price: '' }]; }
+    function defaultProfitSplits() { return [{ id: 'ps_1', name: 'صناديق', pct: 10, toMats: false }, { id: 'ps_2', name: 'تطوير', pct: 10, toMats: false }, { id: 'ps_3', name: 'مكسب', pct: 10, toMats: false }, { id: 'ps_4', name: 'دعاية', pct: 10, toMats: false }, { id: 'ps_5', name: 'إعادة تدوير', pct: 50, toMats: true }]; }
     function defaultSettings() {
       return {
-        companyName: 'نشاط التوزيع والتصنيع',
-        cartonLabel: 'كرتونة',
-        zones: ['زون ١', 'زون ٢', 'زون ٣'],
-        tax: '',
-        waste: '',
-        repEgp: '',
-        shopRadiusM: 150,
-        enforceGeo: false, // Super admin toggle for Geofence
-        costItems: defaultCostItems(),
-        profitSplits: defaultProfitSplits(),
-        bonuses: [],
-        repeatLastBonus: true,
-        matsSpent: 0
+        companyName: 'نشاط التوزيع والتصنيع', cartonLabel: 'كرتونة',
+        zones: ['زون ١', 'زون ٢', 'زون ٣'], tax: '', waste: '', repEgp: '',
+        shopRadiusM: 150, enforceGeo: false,
+        costItems: defaultCostItems(), profitSplits: defaultProfitSplits(),
+        bonuses: [], repeatLastBonus: true, matsSpent: 0
       };
     }
 
-    /* === SECURE PIN HASHING === */
+    /* === PIN HASHING === */
     const K256 = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
     function sha256Hex(str) {
       const b = new TextEncoder().encode(String(str)), bl = b.length * 8, pl = Math.ceil((b.length + 9) / 64) * 64, buf = new Uint8Array(pl); buf.set(b); buf[b.length] = 0x80;
@@ -281,7 +254,7 @@
     function ctEq(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
     function verifyPin(raw, stored) { const s = String(stored || ''); if (s.startsWith('sha256$')) { const p = s.split('$'); return p.length === 3 && ctEq(sha256Hex(p[1] + ':' + String(raw)), p[2]); } return ctEq(String(raw), s); }
 
-    /* === MATH & FORMATTING (INTEGERS FOR QTY, DECIMALS FOR MONEY) === */
+    /* === MATH & FORMATTING === */
     function parseNum(v) {
       if (v === '' || v === null || v === undefined) return NaN;
       const s = String(v).trim().replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٫,]/g, '.');
@@ -313,48 +286,30 @@
       const a = Math.sin(dA/2)**2 + Math.cos(rad(a1))*Math.cos(rad(a2))*Math.sin(dG/2)**2;
       return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
-
-    function calcCostPerCarton(settings) {
-      let s = 0; for (const it of (settings && settings.costItems) || []) s += Number(it.price) || 0; return r2(s);
+    function calcBearing(a1, g1, a2, g2) {
+      const rad = (x) => (x * Math.PI) / 180, deg = (x) => (x * 180) / Math.PI;
+      const y = Math.sin(rad(g2 - g1)) * Math.cos(rad(a2)), x = Math.cos(rad(a1)) * Math.sin(rad(a2)) - Math.sin(rad(a1)) * Math.cos(rad(a2)) * Math.cos(rad(g2 - g1));
+      return (deg(Math.atan2(y, x)) + 360) % 360;
     }
 
+    function calcCostPerCarton(settings) { let s = 0; for (const it of (settings && settings.costItems) || []) s += Number(it.price) || 0; return r2(s); }
     function calcDeal(deal, settings) {
       let total = 0, cost = 0, totalQty = 0;
       if (Array.isArray(deal.items) && deal.items.length) {
-        for (const it of deal.items) {
-          const q = toInt(it.qty), pr = Number(it.price) || 0;
-          const cUnit = Number(it.cost) || calcCostPerCarton(settings);
-          total += q * pr; cost += q * cUnit; totalQty += q;
-        }
+        for (const it of deal.items) { const q = toInt(it.qty), pr = Number(it.price) || 0, cUnit = Number(it.cost) || calcCostPerCarton(settings); total += q * pr; cost += q * cUnit; totalQty += q; }
       } else {
-        totalQty = toInt(deal.qty);
-        const pr = Number(deal.price) || 0, cUnit = calcCostPerCarton(settings) || Number(deal.cost) || 0;
+        totalQty = toInt(deal.qty); const pr = Number(deal.price) || 0, cUnit = calcCostPerCarton(settings) || Number(deal.cost) || 0;
         total = totalQty * pr; cost = totalQty * cUnit;
       }
-      total = r2(total); cost = r2(cost);
-      const paid = Number(deal.paid) || 0;
-      const tax = r2(total * ((Number(settings.tax) || 0) / 100));
-      const waste = r2(total * ((Number(settings.waste) || 0) / 100));
-      const repComm = r2(totalQty * (Number(settings.repEgp) || 0));
-      const profit = r2(total - cost - tax - waste - repComm);
-      const debt = r2(total - paid);
-      return { total, cost, tax, waste, repComm, profit, paid, debt, totalQty };
+      total = r2(total); cost = r2(cost); const paid = Number(deal.paid) || 0;
+      const tax = r2(total * ((Number(settings.tax) || 0) / 100)), waste = r2(total * ((Number(settings.waste) || 0) / 100)), repComm = r2(totalQty * (Number(settings.repEgp) || 0));
+      return { total, cost, tax, waste, repComm, profit: r2(total - cost - tax - waste - repComm), paid, debt: r2(total - paid), totalQty };
     }
 
-    function getShopDebt(id) {
-      let s = 0;
-      for (const d of DB.deals) {
-        if (d.shopId === id) {
-          const c = calcDeal(d, DB.settings);
-          s += (c.total - c.paid);
-        }
-      }
-      return r2(s);
-    }
-
+    function getShopDebt(id) { let s = 0; for (const d of DB.deals) if (d.shopId === id) s += calcDeal(d, DB.settings).debt; return r2(s); }
+    function getShopProdNet(sid, pid) { let s = 0; for (const d of DB.deals) if (d.shopId === sid) { if (Array.isArray(d.items)) { for (const it of d.items) if (it.productId === pid) s += toInt(it.qty); } else if (d.productId === pid) s += toInt(d.qty); } return s; }
     function getVisitInfo(shop) {
-      let mx = Number(shop.lastVisitTs) || 0;
-      for (const d of DB.deals) if (d.shopId === shop.id && d.ts > mx) mx = d.ts;
+      let mx = Number(shop.lastVisitTs) || 0; for (const d of DB.deals) if (d.shopId === shop.id && d.ts > mx) mx = d.ts;
       if (!mx) return { color: '#dc2626', cls: 'badge-danger', label: 'ماتزارش لسه' };
       const days = Math.floor((Date.now() - mx) / 86400000);
       if (days <= 3) return { color: '#16a34a', cls: 'badge-success', label: days === 0 ? 'اليوم' : 'من ' + fmtInt(days) + ' ي' };
@@ -362,19 +317,15 @@
       return { color: '#dc2626', cls: 'badge-danger', label: 'متأخر (' + fmtInt(days) + ' ي)' };
     }
 
-    /* === ZONES LOGIC === */
-    function zoneLbl(sh) { return (sh && sh.zone && sh.zone.trim()) ? sh.zone.trim() : 'بدون زون'; }
+    function zoneLbl(sh) { return (sh && sh.zone && sh.zone.trim()) ? sh.zone.trim() : 'زون ١'; }
     function allZones() {
       const s = new Set(Array.isArray(DB.settings.zones) && DB.settings.zones.length ? DB.settings.zones : ['زون ١', 'زون ٢', 'زون ٣']);
       for (const sh of DB.shops) if (sh.zone && sh.zone.trim()) s.add(sh.zone.trim());
       return Array.from(s);
     }
-    function zoneColor(z) {
-      if (z === 'بدون زون') return '#64748b';
-      const list = allZones();
-      const idx = Math.max(0, list.filter((x) => x !== 'بدون زون').indexOf(z));
-      return ZONE_PALETTE[idx % ZONE_PALETTE.length];
-    }
+    function activeShopZones() { const s = new Set(allZones()); for (const sh of DB.shops) s.add(zoneLbl(sh)); return Array.from(s); }
+    function zoneColor(z) { if (z === 'بدون زون') return '#64748b'; const list = allZones(); return ZONE_PALETTE[Math.max(0, list.indexOf(z)) % ZONE_PALETTE.length]; }
+
     function isRepPresentToday(u) { return Boolean(u && u.role === 'rep' && u.attDate === todayKey() && u.present); }
     function getRepTodayZone(u) { return isRepPresentToday(u) ? (u.todayZone || '') : ''; }
     function filterShopsForUser(user, list) {
@@ -382,22 +333,13 @@
         if (UI.mapZone && UI.mapZone !== 'ALL') return list.filter((s) => zoneLbl(s) === UI.mapZone);
         return list;
       }
-      const z = getRepTodayZone(user);
-      if (!z) return [];
-      if (z === 'ALL') return list;
+      const z = getRepTodayZone(user); if (!z) return []; if (z === 'ALL') return list;
       return list.filter((s) => zoneLbl(s) === z);
     }
-    function userHasPerm(u, perm) {
-      if (!u) return false;
-      if (u.role === 'admin') return true;
-      const perms = Array.isArray(u.permissions) ? u.permissions : defaultRepPerms();
-      return perms.includes(perm);
-    }
+    function userHasPerm(u, perm) { if (!u) return false; if (u.role === 'admin') return true; const perms = Array.isArray(u.permissions) ? u.permissions : defaultRepPerms(); return perms.includes(perm); }
     function calcRepCashInHand(repId) {
-      let collected = 0;
-      for (const d of DB.deals) if (d.repId === repId) collected += Number(d.paid) || 0;
-      let settled = 0;
-      for (const s of (DB.settlements || [])) if (s.repId === repId) settled += Number(s.amount) || 0;
+      let collected = 0; for (const d of DB.deals) if (d.repId === repId) collected += calcDeal(d, DB.settings).paid;
+      let settled = 0; for (const s of (DB.settlements || [])) if (s.repId === repId) settled += Number(s.amount) || 0;
       return r2(collected - settled);
     }
     function effRepId(user) { return user.id; }
@@ -408,44 +350,22 @@
       el.textContent = msg; w.appendChild(el); setTimeout(() => el.remove(), 3500);
     }
 
-    /* === DATA NORMALIZER === */
+    /* === NORMALIZATION === */
     const DB = { users: [], shops: [], products: [], deals: [], mats: [], cust: [], settings: defaultSettings(), settlements: [], audit: [] };
     function optNum(v) { if (v === '' || v === null || v === undefined) return ''; const n = parseNum(v); return Number.isFinite(n) && n >= 0 ? n : ''; }
     function normalizeDoc(col, doc) {
       if (!doc || typeof doc !== 'object') return null;
-      if (col === 'users') return {
-        id: String(doc.id||''), name: String(doc.name||''), pin: String(doc.pin||''),
-        role: doc.role==='admin'?'admin':'rep', permissions: Array.isArray(doc.permissions) ? doc.permissions : (doc.role==='admin'?ALL_PERMISSIONS.map(p=>p.id):defaultRepPerms()),
-        skip: Array.isArray(doc.skip)?doc.skip.map(String):[], attDate: String(doc.attDate||''), present: Boolean(doc.present), todayZone: String(doc.todayZone||''),
-        liveLat: doc.liveLat!=null&&doc.liveLat!==''&&Number.isFinite(Number(doc.liveLat))?Number(doc.liveLat):null,
-        liveLng: doc.liveLng!=null&&doc.liveLng!==''&&Number.isFinite(Number(doc.liveLng))?Number(doc.liveLng):null,
-        liveHeading: Number(doc.liveHeading)||0, liveTs: Number(doc.liveTs)||0
-      };
-      if (col === 'shops') return {
-        id: String(doc.id||''), name: String(doc.name||''), owner: String(doc.owner||''), phone: String(doc.phone||''),
-        zone: String(doc.zone||'').trim() || 'زون ١',
-        lat: doc.lat!=null&&doc.lat!==''&&Number.isFinite(Number(doc.lat))?Number(doc.lat):null,
-        lng: doc.lng!=null&&doc.lng!==''&&Number.isFinite(Number(doc.lng))?Number(doc.lng):null,
-        by: String(doc.by||''), lastVisitTs: Number(doc.lastVisitTs)||0
-      };
+      if (col === 'users') return { id: String(doc.id||''), name: String(doc.name||''), pin: String(doc.pin||''), role: doc.role==='admin'?'admin':'rep', permissions: Array.isArray(doc.permissions)?doc.permissions:(doc.role==='admin'?ALL_PERMISSIONS.map(p=>p.id):defaultRepPerms()), skip: Array.isArray(doc.skip)?doc.skip.map(String):[], attDate: String(doc.attDate||''), present: Boolean(doc.present), todayZone: String(doc.todayZone||''), liveLat: doc.liveLat!=null&&doc.liveLat!==''&&Number.isFinite(Number(doc.liveLat))?Number(doc.liveLat):null, liveLng: doc.liveLng!=null&&doc.liveLng!==''&&Number.isFinite(Number(doc.liveLng))?Number(doc.liveLng):null, liveHeading: Number(doc.liveHeading)||0, liveTs: Number(doc.liveTs)||0 };
+      if (col === 'shops') return { id: String(doc.id||''), name: String(doc.name||''), owner: String(doc.owner||''), phone: String(doc.phone||''), zone: String(doc.zone||'').trim() || 'زون ١', lat: doc.lat!=null&&doc.lat!==''&&Number.isFinite(Number(doc.lat))?Number(doc.lat):null, lng: doc.lng!=null&&doc.lng!==''&&Number.isFinite(Number(doc.lng))?Number(doc.lng):null, by: String(doc.by||''), lastVisitTs: Number(doc.lastVisitTs)||0 };
       if (col === 'products') return { id: String(doc.id||''), name: String(doc.name||''), cost: Math.max(0,r2(doc.cost)), price: Math.max(0,r2(doc.price)), stock: Math.max(0,toInt(doc.stock)), recipe: Array.isArray(doc.recipe)?doc.recipe.map((r)=>({matId:String(r.matId||''),amt:Math.max(1,toInt(r.amt))})).filter((r)=>r.matId):[] };
       if (col === 'mats') return { id: String(doc.id||''), name: String(doc.name||''), unit: String(doc.unit||''), qty: Math.max(0,toInt(doc.qty)), cost: Math.max(0,r4(doc.cost)) };
       if (col === 'cust') return { id: String(doc.id||(doc.repId+'_'+doc.productId)), repId: String(doc.repId||''), productId: String(doc.productId||''), qty: Math.max(0,toInt(doc.qty)), price: Math.max(0,r2(doc.price)) };
-      if (col === 'deals') return {
-        id: String(doc.id||''), shopId: String(doc.shopId||''), repId: String(doc.repId||''),
-        productId: String(doc.productId||''), name: String(doc.name||''), qty: toInt(doc.qty),
-        items: Array.isArray(doc.items) ? doc.items.map(it=>({ productId: String(it.productId), name: String(it.name), qty: toInt(it.qty), price: r2(it.price), cost: r2(it.cost) })) : null,
-        cost: Math.max(0,r2(doc.cost)), price: Math.max(0,r2(doc.price)), paid: r2(doc.paid), note: String(doc.note||''), ts: Number(doc.ts)||Date.now()
-      };
-      if (col === 'settlements') return {
-        id: String(doc.id||''), repId: String(doc.repId||''), amount: r2(doc.amount), note: String(doc.note||''), ts: Number(doc.ts)||Date.now(), by: String(doc.by||'')
-      };
+      if (col === 'deals') return { id: String(doc.id||''), shopId: String(doc.shopId||''), repId: String(doc.repId||''), productId: String(doc.productId||''), name: String(doc.name||''), qty: toInt(doc.qty), items: Array.isArray(doc.items)?doc.items.map(it=>({productId:String(it.productId),name:String(it.name),qty:toInt(it.qty),price:r2(it.price),cost:r2(it.cost)})):null, cost: Math.max(0,r2(doc.cost)), price: Math.max(0,r2(doc.price)), paid: r2(doc.paid), note: String(doc.note||''), ts: Number(doc.ts)||Date.now() };
+      if (col === 'settlements') return { id: String(doc.id||''), repId: String(doc.repId||''), amount: r2(doc.amount), note: String(doc.note||''), ts: Number(doc.ts)||Date.now(), by: String(doc.by||'') };
       if (col === 'settings') return {
-        companyName: String(doc.companyName || 'نشاط التوزيع والتصنيع'),
-        cartonLabel: String(doc.cartonLabel || 'كرتونة'),
+        companyName: String(doc.companyName || 'نشاط التوزيع والتصنيع'), cartonLabel: String(doc.cartonLabel || 'كرتونة'),
         tax: optNum(doc.tax), repEgp: optNum(doc.repEgp), waste: optNum(doc.waste !== undefined ? doc.waste : doc.owner),
-        shopRadiusM: Math.max(20, toInt(doc.shopRadiusM) || 150),
-        enforceGeo: Boolean(doc.enforceGeo),
+        shopRadiusM: Math.max(20, toInt(doc.shopRadiusM) || 150), enforceGeo: Boolean(doc.enforceGeo),
         zones: Array.isArray(doc.zones) && doc.zones.length ? doc.zones.map((z)=>String(z).trim()).filter(Boolean) : ['زون ١', 'زون ٢', 'زون ٣'],
         costItems: Array.isArray(doc.costItems) ? doc.costItems.map((it)=>({id:String(it.id||uid('ci')),name:String(it.name||''),price:optNum(it.price)})) : defaultCostItems(),
         profitSplits: Array.isArray(doc.profitSplits) ? doc.profitSplits.map((sp)=>({id:String(sp.id||uid('ps')),name:String(sp.name||''),pct:optNum(sp.pct),toMats:Boolean(sp.toMats)})) : defaultProfitSplits(),
@@ -456,12 +376,11 @@
       return doc;
     }
 
-    /* === SAFE STORAGE (SUPABASE + LOCAL INDEXEDDB FALLBACK) === */
+    /* === STORAGE === */
     function getUrlCfg() {
       let sbUrl = (DEFAULT_SUPABASE_URL || '').trim().replace(/\/+$/, ''), sbKey = (DEFAULT_SUPABASE_KEY || '').trim();
       try {
-        const p = new URLSearchParams(location.search);
-        const qs = (p.get('sb') || '').trim(), qk = (p.get('sbkey') || '').trim();
+        const p = new URLSearchParams(location.search), qs = (p.get('sb') || '').trim(), qk = (p.get('sbkey') || '').trim();
         if (qs && /^https:\/\/[a-zA-Z0-9.-]+/.test(qs)) sbUrl = qs.replace(/\/+$/, '');
         if (qk) sbKey = qk;
       } catch (e) {}
@@ -469,63 +388,40 @@
     }
 
     const Store = {
-      mode: 'local', sbUrl: '', sbKey: '', ready: false, storageError: '',
-      idb: null, ws: null, wsHb: null, wsRef: 1, listeners: [],
+      mode: 'local', sbUrl: '', sbKey: '', ready: false, storageError: '', idb: null, ws: null, wsHb: null, wsRef: 1, listeners: [],
       onChange(fn){ this.listeners.push(fn); }, emitChange(r){ for(const fn of this.listeners) fn(r); },
-      sbHeaders(extra){
-        const h = { 'apikey': this.sbKey, 'Content-Type': 'application/json' };
-        if (!String(this.sbKey).startsWith('sb_')) h['Authorization'] = 'Bearer ' + this.sbKey;
-        return Object.assign(h, extra || {});
-      },
+      sbHeaders(extra){ const h = { 'apikey': this.sbKey, 'Content-Type': 'application/json' }; if (!String(this.sbKey).startsWith('sb_')) h['Authorization'] = 'Bearer ' + this.sbKey; return Object.assign(h, extra || {}); },
 
       async init(){
         this.ready = false; this.storageError = '';
         try {
-          const cfg = getUrlCfg();
-          this.sbUrl = cfg.sbUrl; this.sbKey = cfg.sbKey;
+          const cfg = getUrlCfg(); this.sbUrl = cfg.sbUrl; this.sbKey = cfg.sbKey;
           this.mode = (this.sbUrl && this.sbKey) ? 'supabase' : 'local';
-
           if (this.wsHb) { clearInterval(this.wsHb); this.wsHb = null; }
           if (this.ws) { try{ this.ws.close(); }catch(e){} this.ws = null; }
-
-          if (this.mode === 'supabase') {
-            await this.initSupabase();
-          } else {
-            await this.initIDB();
-          }
+          if (this.mode === 'supabase') await this.initSupabase(); else await this.initIDB();
         } catch (err) {
-          console.error(err);
-          this.storageError = 'تنبيه: تم فتح النظام في الوضع المحلي (' + (err.message || '') + ')';
-        } finally {
-          this.ready = true;
-        }
+          this.storageError = 'خطأ في التخزين: ' + (err.message || '');
+        } finally { this.ready = true; }
       },
 
       async initSupabase(){
         try {
           for(const c of COLLECTIONS) DB[c] = (c === 'settings') ? defaultSettings() : [];
-          const ctl = new AbortController();
-          const timer = setTimeout(() => ctl.abort(), 6000);
-          const res = await fetch(this.sbUrl + '/rest/v1/app_docs?select=col,id,data&limit=2000', {
-            headers: this.sbHeaders(), cache: 'no-store', signal: ctl.signal
-          });
+          const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 6000);
+          const res = await fetch(this.sbUrl + '/rest/v1/app_docs?select=col,id,data&limit=2000', { headers: this.sbHeaders(), cache: 'no-store', signal: ctl.signal });
           clearTimeout(timer);
-
-          if (!res.ok) throw new Error('HTTP ' + res.status);
+          if(!res.ok) throw new Error('HTTP ' + res.status);
           const rows = await res.json();
           for(const row of rows){
             if(!COLLECTIONS.includes(row.col) || !row.data) continue;
             const norm = normalizeDoc(row.col, row.data); if(!norm) continue;
             if(row.col === 'settings') DB.settings = norm; else if(norm.id) DB[row.col].push(norm);
           }
-          DB.deals.sort((a,b)=>b.ts-a.ts);
-          if (DB.settlements) DB.settlements.sort((a,b)=>b.ts-a.ts);
+          DB.deals.sort((a,b)=>b.ts-a.ts); if (DB.settlements) DB.settlements.sort((a,b)=>b.ts-a.ts);
           this.startSupabaseWS();
         } catch(err) {
-          console.warn('Supabase fetch failed, switching to local DB:', err);
-          this.storageError = 'فشل الاتصال بسحابة Supabase (' + (err.message||'') + ') — شغال محلياً.';
-          this.mode = 'local';
-          await this.initIDB();
+          this.storageError = 'فشل الاتصال بسحابة Supabase — شغال محلياً.'; this.mode = 'local'; await this.initIDB();
         }
       },
 
@@ -562,24 +458,14 @@
       openIDB(){
         return new Promise((res, rej) => {
           const r = indexedDB.open('dist_app_erp_v3', 1);
-          r.onupgradeneeded = (e) => {
-            const db = e.target.result;
-            for (const c of COLLECTIONS) {
-              if (!db.objectStoreNames.contains(c)) db.createObjectStore(c, { keyPath: 'id' });
-            }
-          };
-          r.onsuccess = (e) => res(e.target.result);
-          r.onerror = () => rej(r.error);
+          r.onupgradeneeded = (e) => { const db = e.target.result; for (const c of COLLECTIONS) if (!db.objectStoreNames.contains(c)) db.createObjectStore(c, { keyPath: 'id' }); };
+          r.onsuccess = (e) => res(e.target.result); r.onerror = () => rej(r.error);
         });
       },
       readIDB(col){
         return new Promise((res) => {
           if (!this.idb || !this.idb.objectStoreNames.contains(col)) return res([]);
-          try {
-            const req = this.idb.transaction(col, 'readonly').objectStore(col).getAll();
-            req.onsuccess = () => res(req.result || []);
-            req.onerror = () => res([]);
-          } catch(e) { res([]); }
+          try { const req = this.idb.transaction(col, 'readonly').objectStore(col).getAll(); req.onsuccess = () => res(req.result || []); req.onerror = () => res([]); } catch(e) { res([]); }
         });
       },
       async initIDB(){
@@ -587,18 +473,10 @@
           this.idb = await this.openIDB();
           for (const col of COLLECTIONS) {
             const rows = await this.readIDB(col);
-            if (col === 'settings') {
-              const s = rows.find((r) => r.id === 'main');
-              DB.settings = s ? normalizeDoc('settings', s) : defaultSettings();
-            } else {
-              const arr = rows.map((r) => normalizeDoc(col, r)).filter(Boolean);
-              if (col === 'deals' || col === 'audit' || col === 'settlements') arr.sort((a,b) => b.ts - a.ts);
-              DB[col] = arr;
-            }
+            if (col === 'settings') { const s = rows.find((r) => r.id === 'main'); DB.settings = s ? normalizeDoc('settings', s) : defaultSettings(); }
+            else { const arr = rows.map((r) => normalizeDoc(col, r)).filter(Boolean); if (col === 'deals' || col === 'audit' || col === 'settlements') arr.sort((a,b) => b.ts - a.ts); DB[col] = arr; }
           }
-        } catch(err) {
-          console.warn('IDB fallback init:', err);
-        }
+        } catch(err) {}
       },
 
       async putDoc(col, doc){
@@ -614,8 +492,7 @@
           } else {
             if (this.idb && this.idb.objectStoreNames.contains(col)) {
               const idbDoc = col === 'settings' ? Object.assign({ id: 'main' }, clean) : clean;
-              const tx = this.idb.transaction(col, 'readwrite');
-              tx.objectStore(col).put(idbDoc);
+              const tx = this.idb.transaction(col, 'readwrite'); tx.objectStore(col).put(idbDoc);
             }
           }
           if (col === 'settings') DB.settings = clean;
@@ -626,36 +503,27 @@
           }
           this.storageError = ''; return clean;
         } catch(err) {
-          showToast('فشل الحفظ: ' + (err.message||''), 'err');
-          throw err;
+          showToast('فشل الحفظ: ' + (err.message||''), 'err'); throw err;
         }
       },
 
       async deleteDoc(col, id){
         try {
           if (this.mode === 'supabase') {
-            await fetch(this.sbUrl + '/rest/v1/app_docs?col=eq.' + encodeURIComponent(col) + '&id=eq.' + encodeURIComponent(id), {
-              method: 'DELETE', headers: this.sbHeaders()
-            });
+            await fetch(this.sbUrl + '/rest/v1/app_docs?col=eq.' + encodeURIComponent(col) + '&id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: this.sbHeaders() });
           } else {
             if (this.idb && this.idb.objectStoreNames.contains(col)) {
-              const tx = this.idb.transaction(col, 'readwrite');
-              tx.objectStore(col).delete(id);
+              const tx = this.idb.transaction(col, 'readwrite'); tx.objectStore(col).delete(id);
             }
           }
           DB[col] = DB[col].filter((x)=>x.id!==id);
         } catch(err) {
-          showToast('فشل الحذف: ' + (err.message||''), 'err');
-          throw err;
+          showToast('فشل الحذف: ' + (err.message||''), 'err'); throw err;
         }
       }
     };
 
-    async function logAudit(actor, type, summary) {
-      try {
-        await Store.putDoc('audit', { id: uid('aud'), ts: Date.now(), actorId: actor?actor.id:'system', actorName: actor?actor.name:'النظام', type, summary });
-      } catch (e) {}
-    }
+    async function logAudit(actor, type, summary) { try { await Store.putDoc('audit', { id: uid('aud'), ts: Date.now(), actorId: actor?actor.id:'system', actorName: actor?actor.name:'النظام', type, summary }); } catch (e) {} }
 
     const Session = {
       get(){ try{ const r = localStorage.getItem(SESSION_KEY); return r?JSON.parse(r):null; }catch(e){ return null; } },
@@ -665,7 +533,7 @@
 
     /* === UI STATE === */
     const UI = {
-      tab: null, invSub: 'cartons', shopSearch: '', selectedShopId: null, shopAction: 'sale', showAddShop: false,
+      tab: null, invSub: 'cartons', shopSearch: '', selectedShopId: null, shopAction: 'sale', showAddShop: false, editShopLoc: false,
       newShopDraft: { name: '', owner: '', phone: '', zone: 'زون ١' }, gps: { status: 'idle', lat: null, lng: null, err: '' },
       mapZone: 'ALL', mapShowRoute: true, routeStart: null,
       multiSaleCart: {}, salePaidAmount: '', saleNote: '',
@@ -673,20 +541,12 @@
     };
 
     let lastInputTs = 0, pendingRemoteRender = false, isRendering = false;
-    function isUserEditing(){
-      const el = document.activeElement, app = document.getElementById('app');
-      return (el && app && app.contains(el) && ['INPUT','TEXTAREA','SELECT'].includes(el.tagName)) || (Date.now()-lastInputTs<1200);
-    }
-    function getCurrentUser(){
-      const s = Session.get(); return (s && s.userId) ? (DB.users.find((u)=>u.id===s.userId)||null) : null;
-    }
-    function scheduleRemoteRender(){
-      if (isUserEditing()) { pendingRemoteRender = true; return; }
-      pendingRemoteRender = false; render();
-    }
+    function isUserEditing(){ const el = document.activeElement, app = document.getElementById('app'); return (el && app && app.contains(el) && ['INPUT','TEXTAREA','SELECT'].includes(el.tagName)) || (Date.now()-lastInputTs<1200); }
+    function getCurrentUser(){ const s = Session.get(); return (s && s.userId) ? (DB.users.find((u)=>u.id===s.userId)||null) : null; }
+    function scheduleRemoteRender(){ if (isUserEditing()) { pendingRemoteRender = true; return; } pendingRemoteRender = false; render(); }
     setInterval(()=>{ if(pendingRemoteRender && !isUserEditing()){ pendingRemoteRender = false; render(); } }, 600);
 
-    /* === LEAFLET MAP === */
+    /* === LEAFLET MAP (ZONE-AWARE & ROUTE SMART) === */
     let leafletMap = null, leafletOverlay = null;
     function destroyLeaflet() { if (leafletMap) { try { leafletMap.remove(); }catch(e){} leafletMap = null; leafletOverlay = null; } }
 
@@ -712,12 +572,12 @@
       }
 
       leafletMap.on('click', (ev) => {
-        if (user.role !== 'admin') return;
+        if (!UI.mapPickMode) return;
         const pLat = r4(ev.latlng.lat), pLng = r4(ev.latlng.lng);
         UI.gps = { status: 'ok', lat: pLat, lng: pLng, err: '' };
-        showToast('تم تحديد الموقع من الخريطة ✓ (' + pLat + ', ' + pLng + ')', 'ok');
-        const box = document.getElementById('new-shop-gps-badge');
-        if (box) box.innerHTML = '<span class="badge badge-success">تم التحديد من الخريطة ✓</span>';
+        showToast('تم تحديد الموقع من الخريطة ✓', 'ok');
+        const slot = document.getElementById('map-pick-form-slot');
+        if (slot) slot.innerHTML = renderAddShopForm(user, true);
       });
 
       syncLeafletLayers();
@@ -730,35 +590,53 @@
       leafletOverlay.clearLayers();
       const visible = filterShopsForUser(user, DB.shops).filter((s)=>s.lat!=null && s.lng!=null);
 
-      // Route
+      // Route polyline from my location to shops in zone
       const skip = new Set(user.skip || []);
       const pool = visible.filter((s)=>!skip.has(s.id));
-      if (UI.mapShowRoute && pool.length && UI.routeStart) {
-        const pts = [[UI.routeStart.lat, UI.routeStart.lng]].concat(pool.map((s)=>[s.lat, s.lng]));
-        L.polyline(pts, { color: '#2563eb', weight: 4, dashArray: '6 6', opacity: 0.85 }).addTo(leafletOverlay);
+      if (UI.mapShowRoute && pool.length) {
+        const routeRes = buildNearestRoute(pool, UI.routeStart);
+        const pts = [];
+        if (UI.routeStart) pts.push([UI.routeStart.lat, UI.routeStart.lng]);
+        for (const item of routeRes.ordered) pts.push([item.shop.lat, item.shop.lng]);
+        if (pts.length >= 2) L.polyline(pts, { color: '#2563eb', weight: 4, dashArray: '6 6', opacity: 0.85 }).addTo(leafletOverlay);
       }
 
-      // Shop Pins with Zone Colors
+      // My Location Marker
+      if (UI.routeStart) {
+        L.marker([UI.routeStart.lat, UI.routeStart.lng], {
+          icon: L.divIcon({ className: '', html: `<div class="moto-wrap"><div class="moto-ring" style="background:rgba(37,99,235,.2);border:2px solid #2563eb;"><div class="moto-rot"><svg width="28" height="28" viewBox="0 0 36 36"><polygon points="18,1 12,9 24,9" fill="#fde047"/><rect x="14" y="10" width="8" height="16" rx="4" fill="#2563eb"/><circle cx="18" cy="17" r="4.5" fill="#111827"/></svg></div></div><span class="moto-badge">${user.role==='rep'?esc(user.name):'موقعي'}</span></div>`, iconSize:[0,0] })
+        }).addTo(leafletOverlay);
+      }
+
+      // Shop Pins
       for (const s of visible) {
         const vi = getVisitInfo(s), zC = zoneColor(zoneLbl(s));
         const mk = L.marker([s.lat, s.lng], {
           icon: L.divIcon({ className: '', html: `<div class="pin-marker"><div class="pin-head" style="background:${vi.color};"><div class="pin-dot"></div></div><div class="pin-label" style="border-color:${zC};">${esc(s.name)}</div></div>`, iconSize:[0,0] })
         }).addTo(leafletOverlay);
         mk.on('click', () => {
+          if (UI.mapPickMode) return;
           UI.selectedShopId = s.id; UI.tab = 'shops'; UI.shopAction = 'sale';
-          destroyLeaflet(); render();
+          destroyLeaflet(); render({ fresh: true, centerNav: true });
         });
+      }
+
+      if (UI.mapPickedLoc) {
+        L.marker([UI.mapPickedLoc.lat, UI.mapPickedLoc.lng], {
+          interactive: false,
+          icon: L.divIcon({ className: '', html: `<div class="pin-marker"><div class="pin-head" style="background:#f59e0b;"><div class="pin-dot"></div></div><div class="pin-label" style="border-color:#f59e0b;color:#b45309;">الموقع المحدد</div></div>`, iconSize:[0,0] })
+        }).addTo(leafletOverlay);
       }
     }
 
-    /* === RENDER APP SHELL & ROUTER === */
+    /* === ROUTER & SHELL === */
     function render() {
       if (isRendering) return; isRendering = true;
       const app = document.getElementById('app');
       try {
         if (UI.tab !== 'map') destroyLeaflet();
         if (!Store.ready) {
-          app.innerHTML = `<div class="loader-screen"><div class="spinner"></div><div style="font-weight:700;">جاري تشغيل النظام...</div></div>`;
+          app.innerHTML = `<div class="loader-screen"><div class="spinner"></div><div style="font-weight:700;">جاري فتح النظام...</div></div>`;
           return;
         }
         if (DB.users.length === 0) {
@@ -814,6 +692,7 @@
         { id: 'reps', ico: '🛵', lbl: 'المناديب', adminOnly: true },
         { id: 'shops', ico: '🏪', lbl: 'المحلات', req: 'sell' },
         { id: 'map', ico: '🗺️', lbl: 'الخريطة', req: 'map' },
+        { id: 'route', ico: '🧭', lbl: 'خط السير', req: 'route' },
         { id: 'custody', ico: '🚚', lbl: 'العهدة', req: 'custody' },
         { id: 'inventory', ico: '📦', lbl: 'المخزون', req: 'inventory' },
         { id: 'super', ico: '👑', lbl: 'محرك ERP', adminOnly: true },
@@ -838,6 +717,7 @@
       else if (UI.tab === 'reps' && isA) content = renderRepsAttendance(user);
       else if (UI.tab === 'shops') content = renderShops(user);
       else if (UI.tab === 'map') content = renderMap(user);
+      else if (UI.tab === 'route') content = renderRoute(user);
       else if (UI.tab === 'custody') content = renderCustody(user);
       else if (UI.tab === 'inventory') content = renderInventory(user);
       else if (UI.tab === 'super' && isA) content = renderSuperAdminEngine(user);
@@ -865,293 +745,145 @@
       `;
     }
 
-    /* === 1) HOME VIEW === */
     function renderHome(user) {
       const isA = user.role === 'admin';
       const deals = isA ? DB.deals : DB.deals.filter(d => d.repId === user.id);
       const todayDeals = deals.filter(d => isToday(d.ts));
       let tSales = 0, tPaid = 0, tQty = 0;
-      for (const d of todayDeals) {
-        const c = calcDeal(d, DB.settings);
-        tSales += c.total; tPaid += c.paid; tQty += c.totalQty;
-      }
-      let totalDebt = 0;
-      for (const s of DB.shops) totalDebt += getShopDebt(s.id);
+      for (const d of todayDeals) { const c = calcDeal(d, DB.settings); tSales += c.total; tPaid += c.paid; tQty += c.totalQty; }
+      let totalDebt = 0; for (const s of DB.shops) totalDebt += getShopDebt(s.id);
       const cashInHand = !isA ? calcRepCashInHand(user.id) : 0;
 
       return `
         <div class="stats-grid">
           <div class="stat-box"><div class="stat-label">${isA?'مبيعات اليوم':'مبيعاتي اليوم'}</div><div class="stat-val text-primary">${esc(fmtMoney(tSales))}</div></div>
-          <div class="stat-box"><div class="stat-label">كراتين اليوم</div><div class="stat-val">${esc(fmtInt(tQty))} ك</div></div>
-          <div class="stat-box"><div class="stat-label">${isA?'المحصل اليوم':'محصل معايا اليوم'}</div><div class="stat-val text-success">${esc(fmtMoney(tPaid))}</div></div>
-          ${isA ? `
-            <div class="stat-box"><div class="stat-label">إجمالي الأجل للمحلات</div><div class="stat-val text-danger">${esc(fmtMoney(totalDebt))}</div></div>
-          ` : `
-            <div class="stat-box"><div class="stat-label">الكاش في ذمتي الآن</div><div class="stat-val ${cashInHand>0?'text-danger':'text-success'}">${esc(fmtMoney(cashInHand))}</div></div>
-          `}
+          <div class="stat-box"><div class="stat-label">${esc(DB.settings.cartonLabel||'كرتونة')} اليوم</div><div class="stat-val">${esc(fmtInt(tQty))}</div></div>
+          <div class="stat-box"><div class="stat-label">${isA?'المحصل اليوم':'محصل معايا'}</div><div class="stat-val text-success">${esc(fmtMoney(tPaid))}</div></div>
+          ${isA ? `<div class="stat-box"><div class="stat-label">إجمالي الأجل للمحلات</div><div class="stat-val text-danger">${esc(fmtMoney(totalDebt))}</div></div>` : `<div class="stat-box"><div class="stat-label">الكاش في ذمتي الآن</div><div class="stat-val ${cashInHand>0?'text-danger':'text-success'}">${esc(fmtMoney(cashInHand))}</div></div>`}
         </div>
-
-        <div class="card">
-          <h3 class="card-title">📋 آخر الفواتير اليوم (${esc(fmtInt(todayDeals.length))})</h3>
+        <div class="card"><h3 class="card-title">📋 آخر الفواتير اليوم (${esc(fmtInt(todayDeals.length))})</h3>
           ${!todayDeals.length ? `<div class="small-note">مفيش عمليات مسجلة اليوم.</div>` : `
             <div class="table-wrap"><table><thead><tr><th>الوقت</th><th>المحل</th><th>البيان</th><th>الإجمالي</th><th>المدفوع</th></tr></thead><tbody>
-              ${todayDeals.slice(0, 10).map(d => {
-                const sh = DB.shops.find(s => s.id === d.shopId);
-                const c = calcDeal(d, DB.settings);
-                return `<tr><td>${esc(fmtTime(d.ts))}</td><td><strong>${esc(sh?sh.name:'محذوف')}</strong></td><td>${esc(d.items?d.items.map(i=>i.name+'('+fmtInt(i.qty)+')').join(', '):(d.name||'تحصيل'))}</td><td>${esc(fmtMoney(c.total))}</td><td class="text-success">${esc(fmtMoney(c.paid))}</td></tr>`;
-              }).join('')}
+              ${todayDeals.slice(0, 10).map(d => { const sh = DB.shops.find(s => s.id === d.shopId); const c = calcDeal(d, DB.settings); return `<tr><td>${esc(fmtTime(d.ts))}</td><td><strong>${esc(sh?sh.name:'محذوف')}</strong></td><td>${esc(d.items?d.items.map(i=>i.name+'('+fmtInt(i.qty)+')').join(', '):(d.name||'تحصيل'))}</td><td>${esc(fmtMoney(c.total))}</td><td class="text-success">${esc(fmtMoney(c.paid))}</td></tr>`; }).join('')}
             </tbody></table></div>
           `}
         </div>
       `;
     }
 
-    /* === 2) SETTLEMENTS (تسليمات الكاش) === */
     function renderSettlements(user) {
-      const isA = user.role === 'admin';
-      const reps = DB.users.filter(u => u.role === 'rep');
-      const hist = (DB.settlements || []).slice(0, 20);
-
+      const isA = user.role === 'admin', reps = DB.users.filter(u => u.role === 'rep'), hist = (DB.settlements || []).slice(0, 20);
       return `
-        <div class="card">
-          <h3 class="card-title"><span>💰 تسليم وتوريد كاش الطيارين</span></h3>
-          <p class="small-note" style="margin:0 0 12px;">تسوية عهدة الفلوس مع الطيارين وتوريدها للخزينة (تسليم كامل أو جزئي).</p>
-          ${isA ? `
-            <form data-action="submit-settlement" class="card-soft">
-              <div class="field">
-                <label>المندوب / الطيار</label>
-                <select name="repId" id="settle-rep-sel" data-action="settle-rep-change" required>
-                  <option value="">— اختر المندوب —</option>
-                  ${reps.map(r => `<option value="${esc(r.id)}">${esc(r.name)} (في ذمته: ${fmtMoney(calcRepCashInHand(r.id))})</option>`).join('')}
-                </select>
-              </div>
-              <div id="settle-details-box" style="margin-bottom:10px;"></div>
-              <div class="row">
-                <div class="field flex-1">
-                  <label>المبلغ المسلّم فعلياً (ج.م)</label>
-                  <input type="number" step="0.01" min="0.01" inputmode="decimal" name="amount" id="settle-amt-inp" placeholder="0.00" required />
-                </div>
-                <button type="button" class="btn-success-soft btn-sm" style="margin-top:20px;" data-action="settle-full-amt">توريد كامل المبلغ</button>
-              </div>
-              <div class="field">
-                <label>ملاحظة</label>
-                <input type="text" name="note" placeholder="مثلاً: تسليم كاش نهاية الوردية..." />
-              </div>
-              <button type="submit" class="btn-primary btn-block">💵 تأكيد استلام المبلغ</button>
-            </form>
-          ` : `
-            <div class="card-soft">
-              <div class="row" style="justify-content:space-between;">
-                <span>الكاش الموجود في ذمتك الآن:</span>
-                <strong style="font-size:22px;" class="text-danger">${esc(fmtMoney(calcRepCashInHand(user.id)))}</strong>
-              </div>
-            </div>
-          `}
+        <div class="card"><h3 class="card-title"><span>💰 تسليم وتوريد كاش الطيارين</span></h3>
+          ${isA ? `<form data-action="submit-settlement" class="card-soft">
+            <div class="field"><label>المندوب / الطيار</label><select name="repId" id="settle-rep-sel" data-action="settle-rep-change" required><option value="">— اختر المندوب —</option>${reps.map(r=>`<option value="${esc(r.id)}">${esc(r.name)} (في ذمته: ${fmtMoney(calcRepCashInHand(r.id))})</option>`).join('')}</select></div>
+            <div id="settle-details-box" style="margin-bottom:10px;"></div>
+            <div class="row"><div class="field flex-1"><label>المبلغ المسلّم (ج.م)</label><input type="number" step="0.01" min="0.01" inputmode="decimal" name="amount" id="settle-amt-inp" placeholder="0.00" required /></div><button type="button" class="btn-success-soft btn-sm" style="margin-top:20px;" data-action="settle-full-amt">توريد كامل</button></div>
+            <div class="field"><label>ملاحظة</label><input type="text" name="note" placeholder="مثلاً: توريد نهاية الوردية..." /></div>
+            <button type="submit" class="btn-primary btn-block">💵 تأكيد استلام المبلغ</button>
+          </form>` : `<div class="card-soft"><div class="row" style="justify-content:space-between;"><span>الكاش في ذمتك الآن:</span><strong style="font-size:22px;" class="text-danger">${esc(fmtMoney(calcRepCashInHand(user.id)))}</strong></div></div>`}
         </div>
-
-        <div class="card">
-          <h3 class="card-title">📜 سجل التوريدات المستلمة</h3>
-          ${!hist.length ? `<div class="small-note">لا توجد توريدات مسجلة.</div>` : `
-            <div class="table-wrap"><table><thead><tr><th>الوقت</th><th>المندوب</th><th>المبلغ</th><th>ملاحظة</th>${isA?'<th>حذف</th>':''}</tr></thead><tbody>
-              ${hist.map(s => {
-                const r = DB.users.find(u => u.id === s.repId);
-                return `<tr><td>${esc(fmtDT(s.ts))}</td><td><strong>${esc(r?r.name:'محذوف')}</strong></td><td class="text-success"><strong>${esc(fmtMoney(s.amount))}</strong></td><td class="small-note">${esc(s.note||'—')}</td>${isA?`<td><button type="button" class="btn-danger-soft btn-sm" data-action="delete-settlement" data-id="${esc(s.id)}">✕</button></td>`:''}</tr>`;
-              }).join('')}
-            </tbody></table></div>
-          `}
-        </div>
-      `;
+        <div class="card"><h3 class="card-title">📜 سجل التوريدات</h3>
+          ${!hist.length ? `<div class="small-note">لا توجد توريدات مسجلة.</div>` : `<div class="table-wrap"><table><thead><tr><th>الوقت</th><th>المندوب</th><th>المبلغ</th><th>ملاحظة</th>${isA?'<th>حذف</th>':''}</tr></thead><tbody>${hist.map(s => { const r = DB.users.find(u => u.id === s.repId); return `<tr><td>${esc(fmtDT(s.ts))}</td><td><strong>${esc(r?r.name:'محذوف')}</strong></td><td class="text-success"><strong>${esc(fmtMoney(s.amount))}</strong></td><td class="small-note">${esc(s.note||'—')}</td>${isA?`<td><button type="button" class="btn-danger-soft btn-sm" data-action="delete-settlement" data-id="${esc(s.id)}">✕</button></td>`:''}</tr>`; }).join('')}</tbody></table></div>`}
+        </div>`;
     }
 
-    /* === 3) MULTI-ITEM SALE FORM === */
     function renderMultiItemSaleForm(user, shop) {
-      const repId = effRepId(user);
-      const custItems = DB.cust.filter(c => c.repId === repId && c.qty > 0);
-
-      let invoiceSubtotal = 0, totalPieces = 0;
-      const cartItemsList = [];
-
+      const repId = effRepId(user), custItems = DB.cust.filter(c => c.repId === repId && c.qty > 0);
+      let invoiceSubtotal = 0, totalPieces = 0; const cartItemsList = [];
       for (const [pId, it] of Object.entries(UI.multiSaleCart)) {
-        const prod = DB.products.find(p => p.id === pId);
-        const qty = toInt(it.qty), price = Number(it.price) || 0;
-        if (qty > 0 && prod) {
-          const lineTotal = r2(qty * price);
-          invoiceSubtotal += lineTotal; totalPieces += qty;
-          cartItemsList.push({ prod, qty, price, lineTotal });
-        }
+        const prod = DB.products.find(p => p.id === pId), qty = toInt(it.qty), price = Number(it.price) || 0;
+        if (qty > 0 && prod) { const lt = r2(qty * price); invoiceSubtotal += lt; totalPieces += qty; cartItemsList.push({ prod, qty, price, lineTotal: lt }); }
       }
-
-      const paidVal = parseNum(UI.salePaidAmount), paid = Number.isFinite(paidVal) && paidVal >= 0 ? paidVal : 0;
-      const remainingDebt = r2(invoiceSubtotal - paid);
+      const paid = Number.isFinite(parseNum(UI.salePaidAmount)) ? parseNum(UI.salePaidAmount) : 0, remD = r2(invoiceSubtotal - paid);
+      const cartonLbl = DB.settings.cartonLabel || 'كرتونة';
 
       return `
-        <div class="card">
-          <h3 class="card-title">🛒 فاتورة بيع جديدة</h3>
-          <p class="small-note" style="margin-top:0;">حدد كمية كل صنف لتجهيز الفاتورة دفعة واحدة مع ريسيت فوري.</p>
-
-          ${!custItems.length ? `<div class="alert-banner alert-warning">مفيش بضاعة في العهدة حالياً. اطلب استلام عهدة أولاً.</div>` : `
-            <div style="margin-bottom:12px;">
-              ${custItems.map(c => {
-                const prod = DB.products.find(p => p.id === c.productId);
-                const inCart = UI.multiSaleCart[c.productId] || { qty: 0, price: c.price };
-                return `
-                  <div class="sale-cart-item row" style="justify-content:space-between;">
-                    <div>
-                      <strong style="font-size:15.5px;">${esc(prod?prod.name:'صنف')}</strong>
-                      <div class="small-note">معاك: <strong>${esc(fmtInt(c.qty))}</strong> | السعر: <strong>${esc(fmtMoney(inCart.price))}</strong></div>
-                    </div>
-                    <div class="qty-stepper">
-                      <button type="button" class="btn-outline" data-action="cart-qty-step" data-id="${esc(c.productId)}" data-step="-1">−</button>
-                      <input type="number" step="1" min="0" max="${c.qty}" inputmode="numeric" data-action="cart-qty-input" data-id="${esc(c.productId)}" value="${esc(inCart.qty)}" />
-                      <button type="button" class="btn-outline" data-action="cart-qty-step" data-id="${esc(c.productId)}" data-step="1">+</button>
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-
+        <div class="card"><h3 class="card-title">🛒 بيع جديد لـ ${esc(shop.name)}</h3>
+          ${!custItems.length ? `<div class="alert-banner alert-warning">مفيش بضاعة في العهدة.</div>` : `
+            <div style="margin-bottom:12px;">${custItems.map(c => {
+              const prod = DB.products.find(p => p.id === c.productId), inCart = UI.multiSaleCart[c.productId] || { qty: 0, price: c.price };
+              return `<div class="sale-cart-item row" style="justify-content:space-between;">
+                <div><strong style="font-size:15.5px;">${esc(prod?prod.name:'صنف')}</strong><div class="small-note">معاك: <strong>${esc(fmtInt(c.qty))}</strong> | السعر: <strong>${esc(fmtMoney(inCart.price))}</strong></div></div>
+                <div class="qty-stepper"><button type="button" class="btn-outline" data-action="cart-qty-step" data-id="${esc(c.productId)}" data-step="-1">−</button><input type="number" step="1" min="0" max="${c.qty}" inputmode="numeric" data-action="cart-qty-input" data-id="${esc(c.productId)}" value="${esc(inCart.qty)}" /><button type="button" class="btn-outline" data-action="cart-qty-step" data-id="${esc(c.productId)}" data-step="1">+</button></div>
+              </div>`;
+            }).join('')}</div>
             <div class="receipt-box" id="sale-receipt-box">
-              <h4 style="margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;">
-                <span>🧾 ريسيت الفاتورة</span>
-                <span>${esc(fmtInt(totalPieces))} ${esc(DB.settings.cartonLabel || 'كرتونة')}</span>
-              </h4>
-              ${!cartItemsList.length ? `<div class="small-note" style="text-align:center;">اختر كمية صنف أو أكثر للبدء.</div>` : `
-                <div style="margin-bottom:8px;">
-                  ${cartItemsList.map(it => `
-                    <div class="row" style="justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);">
-                      <span>${esc(it.prod.name)} (${esc(fmtInt(it.qty))} × ${esc(fmtMoney(it.price))})</span>
-                      <strong>${esc(fmtMoney(it.lineTotal))}</strong>
-                    </div>
-                  `).join('')}
-                </div>
-                <div class="row" style="justify-content:space-between;font-size:16px;margin-top:6px;">
-                  <span>إجمالي الفاتورة:</span>
-                  <strong class="text-primary" style="font-size:20px;">${esc(fmtMoney(invoiceSubtotal))}</strong>
-                </div>
-                <div class="row" style="justify-content:space-between;margin-top:4px;">
-                  <span>المتبقي آجل على المحل:</span>
-                  <strong class="${remainingDebt>0?'text-danger':'text-success'}" style="font-size:18px;">${esc(fmtMoney(remainingDebt))}</strong>
-                </div>
+              <h4 style="margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;"><span>🧾 ريسيت الفاتورة</span><span>${esc(fmtInt(totalPieces))} ${esc(cartonLbl)}</span></h4>
+              ${!cartItemsList.length ? `<div class="small-note" style="text-align:center;">اختر الكميات للبدء.</div>` : `
+                <div style="margin-bottom:8px;">${cartItemsList.map(it=>`<div class="row" style="justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);"><span>${esc(it.prod.name)} (${esc(fmtInt(it.qty))} × ${esc(fmtMoney(it.price))})</span><strong>${esc(fmtMoney(it.lineTotal))}</strong></div>`).join('')}</div>
+                <div class="row" style="justify-content:space-between;font-size:16px;margin-top:6px;"><span>الإجمالي:</span><strong class="text-primary" style="font-size:20px;">${esc(fmtMoney(invoiceSubtotal))}</strong></div>
+                <div class="row" style="justify-content:space-between;margin-top:4px;"><span>المتبقي آجل:</span><strong class="${remD>0?'text-danger':'text-success'}" style="font-size:18px;">${esc(fmtMoney(remD))}</strong></div>
               `}
             </div>
-
             <form data-action="submit-multi-sale" data-id="${esc(shop.id)}">
-              <div class="field">
-                <label>المدفوع كاش الآن (ج.م)</label>
-                <div class="row-nowrap">
-                  <input type="number" step="0.01" min="0" inputmode="decimal" class="flex-1" id="sale-paid-inp" data-action="sale-paid-change" value="${esc(UI.salePaidAmount)}" placeholder="0.00" />
-                  <button type="button" class="btn-success-soft" data-action="sale-pay-full" data-total="${invoiceSubtotal}">دفع كامل</button>
-                </div>
-              </div>
-              <div class="field">
-                <label>ملاحظة على الفاتورة (اختياري)</label>
-                <input type="text" name="note" id="sale-note-inp" value="${esc(UI.saleNote)}" placeholder="اكتب ملاحظة إن وجدت..." />
-              </div>
+              <div class="field"><label>المدفوع كاش (ج.م)</label><div class="row-nowrap"><input type="number" step="0.01" min="0" inputmode="decimal" class="flex-1" id="sale-paid-inp" data-action="sale-paid-change" value="${esc(UI.salePaidAmount)}" placeholder="0.00" /><button type="button" class="btn-success-soft" data-action="sale-pay-full" data-total="${invoiceSubtotal}">دفع كامل</button></div></div>
+              <div class="field"><label>ملاحظة</label><input type="text" name="note" id="sale-note-inp" value="${esc(UI.saleNote)}" placeholder="ملاحظة..." /></div>
               <button type="submit" class="btn-primary btn-block" ${!cartItemsList.length?'disabled':''}>🧾 حفظ الفاتورة وتأكيد البيع</button>
             </form>
           `}
-        </div>
-      `;
+        </div>`;
     }
 
-    /* === 4) SHOPS & ZONES VIEW === */
     function renderShops(user) {
-      if (user.role === 'rep' && !getRepTodayZone(user)) {
-        return `<div class="card" style="text-align:center;padding:24px 14px;"><div style="font-size:36px;margin-bottom:8px;">⏳</div><h3>لم يتم تسجيل حضورك أو تحديد الزون بعد</h3><p class="small-note">تواصل مع الإدارة لتسجيل الحضور وتحديد الزون.</p></div>`;
-      }
-      if (UI.selectedShopId) {
-        const sh = DB.shops.find(s => s.id === UI.selectedShopId);
-        if (sh) return renderShopDetail(user, sh);
-        UI.selectedShopId = null;
-      }
-      const q = (UI.shopSearch || '').trim().toLowerCase();
-      const base = filterShopsForUser(user, DB.shops);
+      if (user.role === 'rep' && !getRepTodayZone(user)) return `<div class="card" style="text-align:center;padding:24px;"><div style="font-size:34px;margin-bottom:8px;">⏳</div><h3>لم يتم تحديد الزون بتاعتك النهارده</h3><p class="small-note">تواصل مع الأدمن لتسجيل حضورك.</p></div>`;
+      if (UI.selectedShopId) { const sh = DB.shops.find(s => s.id === UI.selectedShopId); if (sh) return renderShopDetail(user, sh); UI.selectedShopId = null; }
+      const q = (UI.shopSearch || '').trim().toLowerCase(), az = activeShopZones(), base = filterShopsForUser(user, DB.shops);
       const shops = base.filter(s => !q || s.name.toLowerCase().includes(q) || s.owner.toLowerCase().includes(q) || s.phone.toLowerCase().includes(q));
-      const repZ = getRepTodayZone(user);
 
       return `
         <div class="card">
-          ${user.role==='rep'?`<div class="row" style="justify-content:space-between;margin-bottom:8px;"><span class="badge badge-primary">📍 زون النهارده: ${esc(repZ==='ALL'?'كل الزونات':repZ)}</span><span class="small-note">🟢 حديث · 🟡 4-7 أيام · 🔴 متأخر</span></div>`:''}
-          ${user.role==='admin'?`
-            <div class="subtabs" style="margin-bottom:8px;">
-              <button type="button" class="subtab-btn ${UI.mapZone==='ALL'?'active':''}" data-action="set-map-zone" data-val="ALL">كل الزونات (${esc(fmtInt(DB.shops.length))})</button>
-              ${allZones().map(z=>`<button type="button" class="subtab-btn ${UI.mapZone===z?'active':''}" data-action="set-map-zone" data-val="${esc(z)}">${esc(z)} (${esc(fmtInt(DB.shops.filter(s=>zoneLbl(s)===z).length))})</button>`).join('')}
-            </div>
-          `:''}
           <div class="row-nowrap" style="margin-bottom:${UI.showAddShop?'10px':'0'};">
-            <input type="search" class="flex-1" data-action="search-shops" value="${esc(UI.shopSearch)}" placeholder="ابحث باسم المحل أو صاحبه أو الهاتف..." />
-            <button type="button" class="btn-primary" data-action="toggle-add-shop">${UI.showAddShop?'إغلاق':'+ محل'}</button>
+            <input type="search" class="flex-1" data-action="search-shops" value="${esc(UI.shopSearch)}" placeholder="ابحث باسم المحل أو صاحبه..." />
+            <button type="button" class="btn-primary" data-action="toggle-add-shop">${UI.showAddShop?'إغلاق':'+ محل جديد'}</button>
           </div>
-          ${UI.showAddShop ? renderAddShopForm(user) : ''}
+          ${UI.showAddShop ? renderAddShopForm(user, false) : ''}
         </div>
         <div id="shops-list-slot">
-          ${!shops.length ? `<div class="card" style="text-align:center;"><div class="small-note">لا توجد محلات مسجلة في هذا النطاق.</div></div>` : shops.map(s => {
+          ${!shops.length ? `<div class="card" style="text-align:center;"><div class="small-note">مفيش محلات.</div></div>` : shops.map(s => {
             const debt = getShopDebt(s.id), vi = getVisitInfo(s), zl = zoneLbl(s), zc = zoneColor(zl);
-            return `
-              <div class="card shop-card" style="border-right:4px solid ${vi.color};" data-action="open-shop" data-id="${esc(s.id)}">
-                <div class="row" style="justify-content:space-between;align-items:flex-start;">
-                  <div>
-                    <div style="font-size:16px;font-weight:800;"><span class="visit-dot" style="background:${vi.color};"></span> ${esc(s.name)} <span class="badge" style="background:${zc}20;color:${zc};font-size:11px;">${esc(zl)}</span></div>
-                    <div class="small-note">👤 ${esc(s.owner)} | 📞 ${esc(s.phone)}</div>
-                  </div>
-                  <div style="text-align:left;display:flex;flex-direction:column;gap:4px;align-items:flex-end;">
-                    <span class="badge ${debt>0.005?'badge-danger':'badge-success'}">${debt>0.005?'أجل: '+esc(fmtMoney(debt)):'مسدد ✓'}</span>
-                    <span class="badge ${vi.cls}">${esc(vi.label)}</span>
-                  </div>
-                </div>
-              </div>
-            `;
+            return `<div class="card shop-card" style="border-right:4px solid ${vi.color};" data-action="open-shop" data-id="${esc(s.id)}"><div class="row" style="justify-content:space-between;align-items:flex-start;">
+              <div><div style="font-size:16px;font-weight:800;"><span class="visit-dot" style="background:${vi.color};"></span> ${esc(s.name)} <span class="badge" style="background:${zc}20;color:${zc};font-size:11px;">${esc(zl)}</span></div><div class="small-note">👤 ${esc(s.owner)} | 📞 ${esc(s.phone)}</div></div>
+              <div style="text-align:left;display:flex;flex-direction:column;gap:4px;align-items:flex-end;"><span class="badge ${debt>0.005?'badge-danger':'badge-success'}">${debt>0.005?'أجل: '+esc(fmtMoney(debt)):'مسدد ✓'}</span><span class="badge ${vi.cls}">${esc(vi.label)}</span></div>
+            </div></div>`;
           }).join('')}
-        </div>
-      `;
+        </div>`;
     }
 
-    function renderAddShopForm(user) {
-      const isA = user.role === 'admin';
-      const zones = allZones();
-      const selZone = (isA && UI.mapZone && UI.mapZone !== 'ALL') ? UI.mapZone : (getRepTodayZone(user) || zones[0] || 'زون ١');
+    function renderAddShopForm(user, onMap) {
+      const isA = user.role === 'admin', zones = allZones();
+      const defZ = (isA && UI.mapZone && UI.mapZone !== 'ALL') ? UI.mapZone : (getRepTodayZone(user) || zones[0] || 'زون ١');
+      let lb = '<span class="badge badge-warning">⏳ جاري تحديد GPS...</span>';
+      if (UI.gps.status === 'ok') lb = '<span class="badge badge-success">تم تحديد الموقع ✓</span>';
+      else if (UI.gps.status === 'err') lb = `<span class="badge badge-danger">⚠️ ${esc(UI.gps.err)}</span>`;
 
       return `
-        <div class="card-soft">
+        <div class="${onMap?'card':'card-soft'}">
           <h3 class="card-title">🏪 إضافة محل جديد</h3>
           <form data-action="create-shop">
-            <div class="field"><label>اسم المحل</label><input type="text" name="name" required /></div>
-            <div class="row">
-              <div class="field flex-1"><label>صاحب المحل</label><input type="text" name="owner" required /></div>
-              <div class="field flex-1"><label>الهاتف</label><input type="tel" name="phone" required /></div>
-            </div>
-            <div class="field">
-              <label>الزون (المنطقة)</label>
-              <select name="zone">${zones.map(z=>`<option value="${esc(z)}" ${z===selZone?'selected':''}>${esc(z)}</option>`).join('')}</select>
-            </div>
+            <div class="field"><label>اسم المحل</label><input type="text" name="name" data-persist-key="new-shop-name" data-action="draft-shop-input" value="${esc(UI.newShopDraft.name)}" required /></div>
+            <div class="row"><div class="field flex-1"><label>صاحب المحل</label><input type="text" name="owner" data-persist-key="new-shop-owner" data-action="draft-shop-input" value="${esc(UI.newShopDraft.owner)}" required /></div><div class="field flex-1"><label>الهاتف</label><input type="tel" name="phone" data-persist-key="new-shop-phone" data-action="draft-shop-input" value="${esc(UI.newShopDraft.phone)}" required /></div></div>
+            <div class="field"><label>الزون (المنطقة)</label><select name="zone" data-persist-key="new-shop-zone">${zones.map(z=>`<option value="${esc(z)}" ${z===defZ?'selected':''}>${esc(z)}</option>`).join('')}</select></div>
             <div class="row" style="justify-content:space-between;margin-bottom:10px;">
-              <span id="new-shop-gps-badge">${UI.gps.status==='ok'?'<span class="badge badge-success">تم تحديد الموقع ✓</span>':'<span class="badge badge-warning">لم يتم تحديد الموقع</span>'}</span>
-              <button type="button" class="btn-outline btn-sm" data-action="retry-gps">📍 تحديد بموقعي الحالي</button>
+              <span id="new-shop-gps-badge">${lb}</span>
+              <div class="row"><button type="button" class="btn-outline btn-sm" data-action="retry-gps">📍 GPS</button><button type="button" class="btn-primary-soft btn-sm" data-action="pick-new-shop-on-map">🗺️ على الماب</button></div>
             </div>
-            <div class="row">
-              <button type="submit" class="btn-success flex-1">حفظ المحل</button>
-              <button type="button" class="btn-outline flex-1" data-action="toggle-add-shop">إلغاء</button>
-            </div>
+            <div class="row"><button type="submit" class="btn-success flex-1">حفظ المحل</button><button type="button" class="btn-outline flex-1" data-action="cancel-add-shop">إلغاء</button></div>
           </form>
         </div>
       `;
     }
 
     function renderShopDetail(user, shop) {
-      const isA = user.role === 'admin';
-      const debt = getShopDebt(shop.id);
-      const vi = getVisitInfo(shop);
-      const deals = DB.deals.filter(d => d.shopId === shop.id);
-      const hasC = shop.lat != null && shop.lng != null;
-      const gUrl = hasC ? safeUrl('https://www.google.com/maps?q=' + encodeURIComponent(shop.lat + ',' + shop.lng)) : '';
+      const isA = user.role === 'admin', debt = getShopDebt(shop.id), vi = getVisitInfo(shop), deals = DB.deals.filter(d => d.shopId === shop.id);
+      const hasC = shop.lat != null && shop.lng != null, gUrl = hasC ? safeUrl('https://www.google.com/maps?q=' + encodeURIComponent(shop.lat + ',' + shop.lng)) : '', zones = allZones();
 
       return `
         <div class="row" style="justify-content:space-between;margin-bottom:10px;">
-          <button type="button" class="btn-outline" data-action="close-shop">➡️ رجوع للمحلات</button>
+          <button type="button" class="btn-outline" data-action="close-shop">➡️ رجوع</button>
           ${isA ? `
             <div class="row">
               <button type="button" class="btn-outline btn-sm" data-action="admin-edit-debt" data-id="${esc(shop.id)}">✏️ تعديل الأجل</button>
-              <button type="button" class="btn-outline btn-sm" data-action="admin-edit-shop-zone" data-id="${esc(shop.id)}">📍 الزون</button>
               <button type="button" class="btn-danger-soft btn-sm" data-action="delete-shop" data-id="${esc(shop.id)}">🗑️ حذف</button>
             </div>
           ` : ''}
@@ -1166,998 +898,396 @@
               </div>
               <div class="small-note">👤 ${esc(shop.owner)} | 📞 <a href="${esc(safeTel(shop.phone))}" style="color:var(--primary);text-decoration:none;font-weight:700;">${esc(shop.phone)}</a></div>
             </div>
-            <div style="text-align:left;">
-              <div class="small-note">الأجل الحالي</div>
-              <div style="font-size:22px;font-weight:800;" class="${debt>0.005?'text-danger':'text-success'}">${esc(fmtMoney(debt))}</div>
-            </div>
+            <div style="text-align:left;"><div class="small-note">الأجل</div><div style="font-size:22px;font-weight:800;" class="${debt>0.005?'text-danger':'text-success'}">${esc(fmtMoney(debt))}</div></div>
           </div>
-          ${hasC ? `<div style="margin-top:8px;"><a class="btn btn-outline btn-sm btn-block" href="${esc(gUrl)}" target="_blank" rel="noopener">📍 فتح في خرائط جوجل</a></div>` : ''}
+          <div class="row" style="margin-top:10px;">
+            ${hasC ? `<a class="btn btn-outline btn-sm flex-1" href="${esc(gUrl)}" target="_blank" rel="noopener">📍 خرائط جوجل</a>` : ''}
+            ${isA ? `<select class="flex-1" data-action="quick-shop-zone" data-id="${esc(shop.id)}">${zones.map(z=>`<option value="${esc(z)}" ${zoneLbl(shop)===z?'selected':''}>زون: ${esc(z)}</option>`).join('')}</select><button type="button" class="btn-primary-soft btn-sm" data-action="pick-edit-shop-on-map" data-id="${esc(shop.id)}">🗺️ الموقع</button>` : ''}
+          </div>
         </div>
-
         <div class="subtabs">
-          <button type="button" class="subtab-btn ${UI.shopAction==='sale'?'active':''}" data-action="set-shop-action" data-val="sale">🛒 بيع (فاتورة)</button>
+          <button type="button" class="subtab-btn ${UI.shopAction==='sale'?'active':''}" data-action="set-shop-action" data-val="sale">🛒 بيع</button>
           <button type="button" class="subtab-btn ${UI.shopAction==='collect'?'active':''}" data-action="set-shop-action" data-val="collect">💵 تحصيل</button>
           <button type="button" class="subtab-btn ${UI.shopAction==='return'?'active':''}" data-action="set-shop-action" data-val="return">↩️ مرتجع</button>
           <button type="button" class="subtab-btn ${UI.shopAction==='visit'?'active':''}" data-action="set-shop-action" data-val="visit">📍 زيارة</button>
         </div>
-
-        ${UI.shopAction === 'sale' ? renderMultiItemSaleForm(user, shop) : ''}
-        ${UI.shopAction === 'collect' ? `
-          <div class="card">
-            <h3 class="card-title">💵 تحصيل مبالغ آجلة</h3>
-            <form data-action="submit-collect" data-id="${esc(shop.id)}">
-              <div class="field"><label>المبلغ المحصّل (ج.م)</label><input type="number" step="0.01" min="0.01" name="amount" placeholder="0.00" required /></div>
-              <div class="field"><label>ملاحظة</label><input type="text" name="note" placeholder="اكتب ملاحظة إن وُجدت..." /></div>
-              <button type="submit" class="btn-success btn-block">تأكيد استلام التحصيل</button>
-            </form>
-          </div>
-        ` : ''}
-        ${UI.shopAction === 'return' ? renderReturnForm(user, shop) : ''}
-        ${UI.shopAction === 'visit' ? `
-          <div class="card">
-            <h3 class="card-title">📍 تسجيل زيارة (بدون بيع)</h3>
-            <form data-action="submit-visit" data-id="${esc(shop.id)}">
-              <div class="field"><label>ملاحظة الزيارة (مثلاً: مقفول، عنده بضاعة كافية...)</label><input type="text" name="note" placeholder="اكتب سبب الزيارة..." required /></div>
-              <button type="submit" class="btn-success btn-block">✅ تسجيل الزيارة</button>
-            </form>
-          </div>
-        ` : ''}
-
-        <div class="card">
-          <h3 class="card-title">📜 سجل عمليات المحل (${esc(fmtInt(deals.length))})</h3>
-          ${!deals.length ? `<div class="small-note">مفيش عمليات سابقة للمحل ده.</div>` : `
-            <div class="table-wrap"><table><thead><tr><th>الوقت</th><th>البيان</th><th>الكمية</th><th>الإجمالي</th><th>المدفوع</th><th>ملاحظة</th>${isA?'<th>تعديل/حذف</th>':''}</tr></thead><tbody>
-              ${deals.map(d => {
-                const c = calcDeal(d, DB.settings);
-                return `
-                  <tr>
-                    <td>${esc(fmtDT(d.ts))}</td>
-                    <td><strong>${esc(d.items?d.items.map(i=>i.name+'('+fmtInt(i.qty)+')').join(', '):(d.name||'تحصيل'))}</strong></td>
-                    <td>${esc(fmtInt(c.totalQty))}</td>
-                    <td>${esc(fmtMoney(c.total))}</td>
-                    <td class="${c.paid>=0?'text-success':'text-danger'}">${esc(fmtMoney(c.paid))}</td>
-                    <td class="small-note">${esc(d.note||'—')}</td>
-                    ${isA ? `
-                      <td>
-                        <button type="button" class="btn-outline btn-sm" data-action="admin-edit-deal" data-id="${esc(d.id)}">✏️ تعديل</button>
-                        <button type="button" class="btn-danger-soft btn-sm" data-action="admin-delete-deal" data-id="${esc(d.id)}">✕</button>
-                      </td>
-                    ` : ''}
-                  </tr>
-                `;
-              }).join('')}
-            </tbody></table></div>
-          `}
-        </div>
-      `;
+        ${UI.shopAction==='sale'?renderMultiItemSaleForm(user, shop):''}
+        ${UI.shopAction==='collect'?`<div class="card"><h3 class="card-title">💵 تحصيل أجل</h3><form data-action="submit-collect" data-id="${esc(shop.id)}"><div class="field"><label>المبلغ (ج.م)</label><input type="number" step="0.01" min="0.01" name="amount" required /></div><div class="field"><label>ملاحظة</label><input type="text" name="note" placeholder="ملاحظة..." /></div><button type="submit" class="btn-success btn-block">تأكيد التحصيل</button></form></div>`:''}
+        ${UI.shopAction==='return'?renderReturnForm(user, shop):''}
+        ${UI.shopAction==='visit'?`<div class="card"><h3 class="card-title">📍 تسجيل زيارة</h3><form data-action="submit-visit" data-id="${esc(shop.id)}"><div class="field"><label>ملاحظة</label><input type="text" name="note" placeholder="سبب الزيارة..." required /></div><button type="submit" class="btn-success btn-block">✅ تسجيل الزيارة</button></form></div>`:''}
+        <div class="card"><h3 class="card-title">📜 سجل العمليات (${esc(fmtInt(deals.length))})</h3>
+          ${!deals.length ? `<div class="small-note">مفيش عمليات سابقة.</div>` : `<div class="table-wrap"><table><thead><tr><th>الوقت</th><th>البيان</th><th>الكمية</th><th>الإجمالي</th><th>المدفوع</th><th>ملاحظة</th>${isA?'<th>تعديل</th>':''}</tr></thead><tbody>
+            ${deals.map(d => { const c = calcDeal(d, DB.settings); return `<tr><td>${esc(fmtDT(d.ts))}</td><td><strong>${esc(d.items?d.items.map(i=>i.name+'('+fmtInt(i.qty)+')').join(', '):(d.name||'تحصيل'))}</strong></td><td>${esc(fmtInt(c.totalQty))}</td><td>${esc(fmtMoney(c.total))}</td><td class="${c.paid>=0?'text-success':'text-danger'}">${esc(fmtMoney(c.paid))}</td><td class="small-note">${esc(d.note||'—')}</td>${isA?`<td><button type="button" class="btn-outline btn-sm" data-action="admin-edit-deal" data-id="${esc(d.id)}">✏️</button><button type="button" class="btn-danger-soft btn-sm" data-action="admin-delete-deal" data-id="${esc(d.id)}">✕</button></td>`:''}</tr>`; }).join('')}
+          </tbody></table></div>`}
+        </div>`;
     }
 
     function renderReturnForm(user, shop) {
       const prods = DB.products;
-      return `
-        <div class="card">
-          <h3 class="card-title">↩️ تسجيل مرتجع بضاعة</h3>
-          <form data-action="submit-return" data-id="${esc(shop.id)}">
-            <div class="field"><label>الصنف المرتجع</label><select name="productId">${prods.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></div>
-            <div class="row">
-              <div class="field flex-1"><label>الكمية المرتجعة</label><input type="number" step="1" min="1" name="qty" required /></div>
-              <div class="field flex-1"><label>كاش مردود للمحل (إن وجد)</label><input type="number" step="0.01" min="0" name="cash" placeholder="0.00" /></div>
-            </div>
-            <div class="field"><label>ملاحظة المرتجع</label><input type="text" name="note" placeholder="سبب الإرجاع..." /></div>
-            <button type="submit" class="btn-danger btn-block">تأكيد المرتجع وإرجاعه للعهدة</button>
-          </form>
-        </div>
-      `;
+      return `<div class="card"><h3 class="card-title">↩️ تسجيل مرتجع</h3><form data-action="submit-return" data-id="${esc(shop.id)}">
+        <div class="field"><label>الصنف</label><select name="productId">${prods.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></div>
+        <div class="row"><div class="field flex-1"><label>الكمية</label><input type="number" step="1" min="1" name="qty" required /></div><div class="field flex-1"><label>كاش مردود</label><input type="number" step="0.01" min="0" name="cash" placeholder="0.00" /></div></div>
+        <div class="field"><label>ملاحظة</label><input type="text" name="note" placeholder="سبب الإرجاع..." /></div>
+        <button type="submit" class="btn-danger btn-block">تأكيد المرتجع للعهدة</button>
+      </form></div>`;
     }
 
-    /* === 5) REPS ATTENDANCE & ZONES VIEW === */
-    function renderRepsAttendance(user) {
-      const reps = DB.users.filter(u => u.role === 'rep');
-      const zones = allZones();
+    /* === MAP VIEW WITH ZONES & ROUTE === */
+    function renderMap(user) {
+      const isA = user.role === 'admin', az = activeShopZones(), repZ = getRepTodayZone(user);
+      if (isA && UI.mapZone !== 'ALL' && !az.includes(UI.mapZone)) UI.mapZone = 'ALL';
+      const gpsAll = filterShopsForUser(user, DB.shops).filter((s) => s.lat != null && s.lng != null);
 
       return `
         <div class="card">
           <div class="row" style="justify-content:space-between;margin-bottom:8px;">
-            <h3 style="margin:0;">🛵 إدارة المناديب والصلاحيات</h3>
-            <button type="button" class="btn-primary btn-sm" data-action="open-add-rep-modal">+ إضافة يوزر / طيار</button>
+            <h3 style="margin:0;">🗺️ خريطة الشوارع والزونات</h3>
+            <button type="button" class="btn-primary btn-sm" data-action="start-map-add-shop">+ محل جديد</button>
           </div>
-          <p class="small-note" style="margin:0 0 12px;">حدد لكل مندوب صلاحياته بالشيك بوكس، وسجل حضوره والزون التابع لها اليوم.</p>
+          ${isA ? `
+            <div class="subtabs" style="margin-bottom:8px;">
+              <button type="button" class="subtab-btn ${UI.mapZone==='ALL'?'active':''}" data-action="set-map-zone" data-val="ALL">كل الزونات (${esc(fmtInt(gpsAll.length))})</button>
+              ${az.map(z=>`<button type="button" class="subtab-btn ${UI.mapZone===z?'active':''}" data-action="set-map-zone" data-val="${esc(z)}">${esc(z)}</button>`).join('')}
+            </div>
+          ` : ''}
+          <div class="real-map-wrap"><div id="leaflet-map"></div></div>
+          <div class="row" style="justify-content:space-between;margin-top:8px;">
+            <span class="small-note">🟢 حديث · 🟡 4-7 أيام · 🔴 متأخر | اضغط ع المحل لفتحه</span>
+            <button type="button" class="btn-outline btn-sm" data-action="toggle-map-route">${UI.mapShowRoute?'👁️ إخفاء خط السير':'🧭 إظهار خط السير'}</button>
+          </div>
         </div>
+        <div id="map-pick-form-slot">${UI.mapPickMode==='new'&&UI.mapPickedLoc?renderAddShopForm(user,true):''}</div>
+      `;
+    }
 
-        ${!reps.length ? `<div class="card" style="text-align:center;"><div class="small-note">لا يوجد مناديب مسجلين. ضيف أول طيار.</div></div>` : reps.map(r => {
-          const pres = isRepPresentToday(r);
-          const tz = pres ? (r.todayZone || '') : '';
-          const cInHand = calcRepCashInHand(r.id);
+    /* === SMART ROUTE VIEW (خط السير الذكي للأقرب فالأقرب) === */
+    function renderRoute(user) {
+      const skip = new Set(user.skip || []), allowed = filterShopsForUser(user, DB.shops), active = allowed.filter(s => !skip.has(s.id)), skipped = allowed.filter(s => skip.has(s.id));
+      const gpsPool = active.filter(s => s.lat != null && s.lng != null), noGps = active.filter(s => s.lat == null || s.lng == null);
+      const routeRes = buildNearestRoute(gpsPool, UI.routeStart);
+      const navUrl = buildGoogleMapsDirUrl(routeRes.ordered, UI.routeStart);
+
+      return `
+        <div class="card">
+          <h3 class="card-title">
+            <span>🧭 خط السير الذكي (الأقرب لموقعي)</span>
+            ${routeRes.ordered.length ? `<span class="badge badge-primary">${esc(fmtNum(routeRes.totalKm))} كم</span>` : ''}
+          </h3>
+          <div class="row">
+            <button type="button" class="btn-outline flex-1" data-action="locate-my-pos">📍 حدد موقعي الحالي</button>
+            ${navUrl ? `<a class="btn btn-primary flex-1" href="${esc(navUrl)}" target="_blank" rel="noopener">🚀 ملاحة جوجل مابس</a>` : ''}
+          </div>
+          ${UI.routeStart ? `<div class="small-note text-success" style="margin-top:8px;">✓ تم ترتيب المحلات حسب الأقرب لموقعك (${esc(UI.routeStart.lat.toFixed(4))}, ${esc(UI.routeStart.lng.toFixed(4))})</div>` : `<div class="small-note" style="margin-top:8px;">⏳ اضغط "حدد موقعي" لبدء خط السير من مكانك.</div>`}
+        </div>
+        ${routeRes.ordered.length === 0 && !noGps.length ? `<div class="card" style="text-align:center;"><div class="small-note">مفيش محلات بـ GPS في الزون دي.</div></div>` : ''}
+        ${routeRes.ordered.map((it, i) => {
+          const s = it.shop, d = getShopDebt(s.id), vi = getVisitInfo(s);
           return `
-            <div class="card">
-              <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+            <div class="card" style="border-right:4px solid ${vi.color};">
+              <div class="row" style="justify-content:space-between;align-items:flex-start;">
                 <div>
-                  <strong style="font-size:16px;">🛵 ${esc(r.name)}</strong>
-                  <div class="small-note">كاش في ذمته: <strong class="${cInHand>0?'text-danger':'text-success'}">${esc(fmtMoney(cInHand))}</strong></div>
+                  <div style="font-weight:800;font-size:16px;"><span class="badge badge-primary">${esc(fmtInt(i+1))}</span> ${esc(s.name)} <span class="small-note">(${esc(zoneLbl(s))})</span></div>
+                  <div class="small-note">👤 ${esc(s.owner)} | 📞 ${esc(s.phone)} | 📏 ${esc(fmtNum(it.distKm))} كم</div>
                 </div>
-                <div class="row">
-                  <button type="button" class="btn-outline btn-sm" data-action="open-edit-user-perms" data-id="${esc(r.id)}">🔑 الصلاحيات</button>
-                  <button type="button" class="btn-outline btn-sm" data-action="open-reset-pin-modal" data-id="${esc(r.id)}">🔒 تغيير PIN</button>
-                  <button type="button" class="${pres?'btn-success':'btn-danger-soft'} btn-sm" data-action="toggle-rep-present" data-id="${esc(r.id)}">${pres?'حاضر ✓':'غايب'}</button>
+                <div style="text-align:left;display:flex;flex-direction:column;gap:4px;align-items:flex-end;">
+                  <span class="badge ${d>0.005?'badge-danger':'badge-success'}">${d>0.005?esc(fmtMoney(d)):'مسدد'}</span>
+                  <span class="badge ${vi.cls}">${esc(vi.label)}</span>
                 </div>
               </div>
-              <div class="row">
-                <div class="field flex-1" style="margin-bottom:0;">
-                  <select data-action="change-rep-zone" data-id="${esc(r.id)}">
-                    <option value="" ${!tz?'selected':''}>— اختر الزون لهذا اليوم —</option>
-                    ${zones.map(z=>`<option value="${esc(z)}" ${tz===z?'selected':''}>${esc(z)}</option>`).join('')}
-                    <option value="ALL" ${tz==='ALL'?'selected':''}>كل الزونات</option>
-                  </select>
-                </div>
-                <button type="button" class="btn-danger-soft btn-sm" data-action="delete-user" data-id="${esc(r.id)}">حذف</button>
+              <div class="row" style="margin-top:10px;">
+                <button type="button" class="btn-primary-soft flex-1" data-action="map-open-shop" data-id="${esc(s.id)}">فتح المحل والبيع</button>
+                <button type="button" class="btn-danger-soft" data-action="skip-shop" data-id="${esc(s.id)}">تخطي اليوم</button>
               </div>
             </div>
           `;
         }).join('')}
+        ${noGps.map(s => `<div class="card"><div class="row" style="justify-content:space-between;"><div><strong>${esc(s.name)}</strong><div class="small-note">بدون إحداثيات GPS</div></div><button type="button" class="btn-primary-soft btn-sm" data-action="map-open-shop" data-id="${esc(s.id)}">فتح</button></div></div>`).join('')}
+        ${skipped.length ? `<div class="card"><h3 class="card-title">المستبعدة اليوم (${esc(fmtInt(skipped.length))})</h3>${skipped.map(s=>`<div class="card-soft row" style="justify-content:space-between;"><span>${esc(s.name)}</span><button type="button" class="btn-success-soft btn-sm" data-action="unskip-shop" data-id="${esc(s.id)}">رجّعها</button></div>`).join('')}</div>` : ''}
       `;
     }
 
-    /* === 6) MAP VIEW (WITH ZONES RESTORED) === */
-    function renderMap(user) {
-      const isA = user.role === 'admin';
+    function renderRepsAttendance(user) {
+      const reps = DB.users.filter(u => u.role === 'rep'), zones = allZones();
       return `
         <div class="card">
-          <div class="row" style="justify-content:space-between;margin-bottom:8px;">
-            <h3 style="margin:0;">🗺️ خريطة المحلات والزونات</h3>
-            <button type="button" class="btn-outline btn-sm" data-action="locate-my-pos">📍 موقعي</button>
-          </div>
-          ${isA ? `
-            <div class="subtabs" style="margin-bottom:8px;">
-              <button type="button" class="subtab-btn ${UI.mapZone==='ALL'?'active':''}" data-action="set-map-zone" data-val="ALL">كل الزونات</button>
-              ${allZones().map(z=>`<button type="button" class="subtab-btn ${UI.mapZone===z?'active':''}" data-action="set-map-zone" data-val="${esc(z)}">${esc(z)}</button>`).join('')}
-            </div>
-          ` : ''}
-          <div class="real-map-wrap">
-            <div id="leaflet-map"></div>
-          </div>
-          <div class="small-note" style="margin-top:8px;">● أخضر = حديث · ● أصفر = 4-7 أيام · ● أحمر = متأخر | ألوان الدبابيس محددة حسب الزون.</div>
+          <h3 class="card-title"><span>🛵 حضور وزونات المناديب النهارده</span></h3>
+          <form data-action="add-zone-quick" style="margin-bottom:10px;"><div class="row-nowrap"><input type="text" name="zone" class="flex-1" placeholder="إضافة زون جديدة (مثلاً: المعادي)..." required /><button type="submit" class="btn-primary">+ زون</button></div></form>
+          <div class="row" style="gap:6px;margin-bottom:10px;">${zones.map(z=>`<span class="badge badge-primary">${esc(z)} <button type="button" style="background:transparent;border:none;color:var(--danger);cursor:pointer;font-weight:800;" data-action="del-zone" data-id="${esc(z)}">✕</button></span>`).join('')}</div>
         </div>
+        ${reps.map(r => {
+          const pres = isRepPresentToday(r), tz = pres ? (r.todayZone || '') : '';
+          return `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px;"><div><strong>🏍️ ${esc(r.name)}</strong></div><button type="button" class="${pres?'btn-success':'btn-danger-soft'} btn-sm" data-action="toggle-rep-present" data-id="${esc(r.id)}">${pres?'✅ حاضر':'❌ غايب'}</button></div>
+            <div class="field" style="margin-bottom:0;"><label>الزون المحددة له اليوم</label><select data-action="change-rep-zone" data-id="${esc(r.id)}"><option value="" ${!tz?'selected':''}>— اختر الزون —</option>${zones.map(z=>`<option value="${esc(z)}" ${tz===z?'selected':''}>${esc(z)}</option>`).join('')}<option value="ALL" ${tz==='ALL'?'selected':''}>كل الزونات</option></select></div></div>`;
+        }).join('')}
       `;
     }
 
-    /* === 7) CUSTODY VIEW === */
     function renderCustody(user) {
-      const isA = user.role === 'admin';
-      const reps = DB.users.filter(u => u.role === 'rep');
-      const prods = DB.products;
-
-      return `
-        <div class="card">
-          <h3 class="card-title">🚚 عهدة المناديب</h3>
-          ${isA ? `
-            <form data-action="submit-custody-transfer" class="card-soft">
-              <div class="field"><label>المندوب</label><select name="repId">${reps.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select></div>
-              <div class="field"><label>الصنف</label><select name="productId">${prods.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} (المخزن: ${fmtInt(p.stock)})</option>`).join('')}</select></div>
-              <div class="row">
-                <div class="field flex-1"><label>الكمية</label><input type="number" step="1" min="1" name="qty" required /></div>
-                <div class="field flex-1"><label>سعر البيع للمندوب</label><input type="number" step="0.01" min="0" name="price" placeholder="سعر الصنف" /></div>
-              </div>
-              <div class="row">
-                <button type="submit" class="btn-primary flex-1" data-op="give">تسليم للمندوب</button>
-                <button type="button" class="btn-warning flex-1" data-action="custody-return-btn">استرجاع للمخزن</button>
-              </div>
-            </form>
-          ` : ''}
-          ${reps.map(r => {
-            const items = DB.cust.filter(c => c.repId === r.id && c.qty > 0);
-            return `
-              <div class="card-soft">
-                <div class="row" style="justify-content:space-between;">
-                  <strong>👤 عهدة: ${esc(r.name)}</strong>
-                  ${isA ? `<button type="button" class="btn-outline btn-sm" data-action="admin-add-custody-direct" data-id="${esc(r.id)}">✏️ تعديل العهدة يدوياً</button>` : ''}
-                </div>
-                ${!items.length ? `<div class="small-note" style="margin-top:6px;">مفيش بضاعة معاه حالياً.</div>` : `
-                  <div class="table-wrap" style="margin-top:6px;"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th>${isA?'<th>تعديل</th>':''}</tr></thead><tbody>
-                    ${items.map(c => {
-                      const p = DB.products.find(x => x.id === c.productId);
-                      return `<tr><td><strong>${esc(p?p.name:'صنف')}</strong></td><td>${esc(fmtInt(c.qty))}</td><td>${esc(fmtMoney(c.price))}</td>${isA?`<td><button type="button" class="btn-outline btn-sm" data-action="admin-edit-cust-row" data-id="${esc(c.id)}">✏️</button></td>`:''}</tr>`;
-                    }).join('')}
-                  </tbody></table></div>
-                `}
-              </div>
-            `;
-          }).join('')}
-        </div>
-      `;
+      const isA = user.role === 'admin', reps = DB.users.filter(u => u.role === 'rep'), prods = DB.products;
+      return `<div class="card"><h3 class="card-title">🚚 عهدة المناديب</h3>
+        ${isA ? `<form data-action="submit-custody-transfer" class="card-soft">
+          <div class="field"><label>المندوب</label><select name="repId">${reps.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select></div>
+          <div class="field"><label>الصنف</label><select name="productId">${prods.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} (المخزن: ${fmtInt(p.stock)})</option>`).join('')}</select></div>
+          <div class="row"><div class="field flex-1"><label>الكمية</label><input type="number" step="1" min="1" name="qty" required /></div><div class="field flex-1"><label>سعر البيع للمندوب</label><input type="number" step="0.01" min="0" name="price" placeholder="سعر الصنف" /></div></div>
+          <button type="submit" class="btn-primary btn-block">تسليم عهدة</button>
+        </form>` : ''}
+        ${reps.map(r => { const items = DB.cust.filter(c => c.repId === r.id && c.qty > 0); return `<div class="card-soft"><strong>👤 عهدة: ${esc(r.name)}</strong>${!items.length?`<div class="small-note">مفيش عهدة.</div>`:`<div class="table-wrap" style="margin-top:6px;"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th></tr></thead><tbody>${items.map(c=>{const p=DB.products.find(x=>x.id===c.productId);return`<tr><td><strong>${esc(p?p.name:'صنف')}</strong></td><td>${esc(fmtInt(c.qty))}</td><td>${esc(fmtMoney(c.price))}</td></tr>`;}).join('')}</tbody></table></div>`}</div>`; }).join('')}
+      </div>`;
     }
 
-    /* === 8) INVENTORY VIEW === */
     function renderInventory() {
       const sub = UI.invSub || 'cartons';
-      return `
-        <div class="subtabs">
-          <button type="button" class="subtab-btn ${sub==='cartons'?'active':''}" data-action="set-inv-sub" data-val="cartons">📦 الكراتين</button>
-          <button type="button" class="subtab-btn ${sub==='mats'?'active':''}" data-action="set-inv-sub" data-val="mats">🧪 الخامات</button>
-        </div>
-        ${sub==='cartons' ? `
-          <div class="card">
-            <h3 class="card-title">➕ إضافة كرتونة / صنف</h3>
-            <form data-action="save-product">
-              <div class="field"><label>اسم الصنف</label><input type="text" name="name" required /></div>
-              <div class="row">
-                <div class="field flex-1"><label>سعر البيع</label><input type="number" step="0.01" min="0" name="price" required /></div>
-                <div class="field flex-1"><label>الرصيد المبدئي بالمخزن</label><input type="number" step="1" min="0" name="stock" value="0" /></div>
-              </div>
-              <button type="submit" class="btn-primary btn-block">+ إضافة الصنف</button>
-            </form>
-          </div>
-          <div class="card">
-            <h3 class="card-title">🏭 أرصدة الكراتين بالمخزن (${esc(fmtInt(DB.products.length))})</h3>
-            ${DB.products.map(p => `
-              <div class="card-soft row" style="justify-content:space-between;">
-                <div><strong>${esc(p.name)}</strong><div class="small-note">السعر: ${fmtMoney(p.price)} | الرصيد: <strong>${fmtInt(p.stock)}</strong></div></div>
-                <div class="row">
-                  <button type="button" class="btn-outline btn-sm" data-action="quick-adjust-stock" data-id="${esc(p.id)}">جرد</button>
-                  <button type="button" class="btn-danger-soft btn-sm" data-action="delete-product" data-id="${esc(p.id)}">حذف</button>
-                </div>
-              </div>
-            `).join('')}
-          </div>
-        ` : ''}
-        ${sub==='mats' ? `
-          <div class="card">
-            <h3 class="card-title">🧪 الخامات والمواد الخام</h3>
-            <form data-action="save-mat" style="margin-bottom:12px;">
-              <div class="row">
-                <div class="field flex-1"><label>اسم الخامة</label><input type="text" name="name" required /></div>
-                <div class="field" style="width:100px;"><label>الوحدة</label><input type="text" name="unit" placeholder="جرام/قطعة" required /></div>
-              </div>
-              <div class="row">
-                <div class="field flex-1"><label>الكمية</label><input type="number" step="1" min="0" name="qty" required /></div>
-                <div class="field flex-1"><label>التكلفة للوحدة</label><input type="number" step="0.01" min="0" name="cost" required /></div>
-              </div>
-              <button type="submit" class="btn-primary btn-block">+ حفظ الخامة</button>
-            </form>
-            ${DB.mats.map(m => `
-              <div class="card-soft row" style="justify-content:space-between;">
-                <div><strong>${esc(m.name)}</strong><div class="small-note">الرصيد: ${fmtInt(m.qty)} ${esc(m.unit)}</div></div>
-                <button type="button" class="btn-danger-soft btn-sm" data-action="delete-mat" data-id="${esc(m.id)}">حذف</button>
-              </div>
-            `).join('')}
-          </div>
-        ` : ''}
-      `;
+      return `<div class="subtabs"><button type="button" class="subtab-btn ${sub==='cartons'?'active':''}" data-action="set-inv-sub" data-val="cartons">📦 الكراتين</button><button type="button" class="subtab-btn ${sub==='mats'?'active':''}" data-action="set-inv-sub" data-val="mats">🧪 الخامات</button></div>
+        ${sub==='cartons'?`<div class="card"><h3 class="card-title">➕ إضافة صنف جديد</h3><form data-action="save-product"><div class="field"><label>اسم الصنف</label><input type="text" name="name" required /></div><div class="row"><div class="field flex-1"><label>سعر البيع</label><input type="number" step="0.01" min="0" name="price" required /></div><div class="field flex-1"><label>الرصيد</label><input type="number" step="1" min="0" name="stock" value="0" /></div></div><button type="submit" class="btn-primary btn-block">+ إضافة</button></form></div>
+        <div class="card"><h3 class="card-title">🏭 أرصدة المخزن</h3>${DB.products.map(p=>`<div class="card-soft row" style="justify-content:space-between;"><div><strong>${esc(p.name)}</strong><div class="small-note">السعر: ${fmtMoney(p.price)} | الرصيد: <strong>${fmtInt(p.stock)}</strong></div></div><button type="button" class="btn-danger-soft btn-sm" data-action="delete-product" data-id="${esc(p.id)}">حذف</button></div>`).join('')}</div>`:
+        `<div class="card"><h3 class="card-title">🧪 الخامات</h3><form data-action="save-mat" style="margin-bottom:12px;"><div class="row"><div class="field flex-1"><label>الاسم</label><input type="text" name="name" required /></div><div class="field" style="width:100px;"><label>الوحدة</label><input type="text" name="unit" required /></div></div><div class="row"><div class="field flex-1"><label>الكمية</label><input type="number" step="1" min="0" name="qty" required /></div><div class="field flex-1"><label>التكلفة</label><input type="number" step="0.01" min="0" name="cost" required /></div></div><button type="submit" class="btn-primary btn-block">+ حفظ</button></form>
+        ${DB.mats.map(m=>`<div class="card-soft row" style="justify-content:space-between;"><div><strong>${esc(m.name)}</strong><div class="small-note">الرصيد: ${fmtInt(m.qty)} ${esc(m.unit)}</div></div><button type="button" class="btn-danger-soft btn-sm" data-action="delete-mat" data-id="${esc(m.id)}">حذف</button></div>`).join('')}</div>`}`;
     }
 
-    /* === 9) SUPER ADMIN ERP ENGINE (محرك التحكم وبناء القواعد بالكامل) === */
-    function renderSuperAdminEngine(user) {
-      const ci = DB.settings.costItems || [];
-      const ps = DB.settings.profitSplits || [];
-      const zones = allZones();
-
-      return `
-        <div class="card" style="border-right: 4px solid var(--primary);">
-          <h2 style="margin:0 0 4px;">👑 محرك الـ ERP وقواعد الحسابات</h2>
-          <p class="small-note" style="margin:0 0 12px;">هنا السوبر أدمن يتحكم في كل معادلة وحركة: إيه يخصم من إيه، توزيع الفلوس، والزونات بالكامل.</p>
-        </div>
-
-        <!-- 1. ZONES BUILDER -->
-        <div class="card">
-          <h3 class="card-title">
-            <span>🗺️ إدارة وبناء الزونات (${esc(fmtInt(zones.length))})</span>
-          </h3>
-          <p class="small-note" style="margin-top:0;">الزونات دي بتظهر للمناديب وعلى الخريطة وتحدد خطوط السير وتوزيع المحلات.</p>
-          <div class="row" style="margin-bottom:10px;">
-            ${zones.map(z => `
-              <span class="badge" style="background:${zoneColor(z)}20;color:${zoneColor(z)};padding:6px 12px;font-size:13px;">
-                📍 ${esc(z)}
-                <button type="button" style="background:transparent;border:none;color:var(--danger);cursor:pointer;font-weight:800;margin-right:6px;" data-action="admin-delete-zone" data-id="${esc(z)}">✕</button>
-              </span>
-            `).join('')}
-          </div>
-          <form data-action="admin-add-zone" class="row-nowrap">
-            <input type="text" name="zoneName" placeholder="اسم زون جديدة (مثلاً: مدينة نصر، فيصل)..." required />
-            <button type="submit" class="btn-primary-soft">+ إضافة زون</button>
-          </form>
-        </div>
-
-        <!-- 2. DIRECT COST DEDUCTIONS (إيه يخصم من الكرتونة) -->
-        <div class="card">
-          <h3 class="card-title">
-            <span>💰 بنود تكلفة الكرتونة المباشرة (تخصم من سعر البيع)</span>
-            <span class="badge badge-primary">إجمالي التكلفة: ${esc(fmtMoney(calcCostPerCarton(DB.settings)))}</span>
-          </h3>
-          <p class="small-note" style="margin-top:0;">حدد إيه اللي يخصم من سعر الكرتونة المباعة لكل وحدة (كرتون، عمالة، خامات، مصاريف...).</p>
-          <form data-action="save-super-cost-items">
-            ${ci.map((it, idx) => `
-              <div class="card-soft row-nowrap" style="margin-bottom:6px;">
-                <input type="text" class="flex-1" data-ci-name="${esc(it.id)}" value="${esc(it.name)}" placeholder="اسم البند" required />
-                <input type="number" step="0.01" min="0" style="width:120px;" data-ci-price="${esc(it.id)}" value="${it.price===''?'':esc(it.price)}" placeholder="ج.م / كرتونة" />
-                <button type="button" class="btn-danger-soft btn-sm" data-action="del-super-cost-item" data-id="${esc(it.id)}">✕</button>
-              </div>
-            `).join('')}
-            <button type="submit" class="btn-primary btn-block">💾 حفظ بنود التكلفة</button>
-          </form>
-          <div class="divider"></div>
-          <form data-action="add-super-cost-item" class="row-nowrap">
-            <input type="text" name="name" class="flex-1" placeholder="بند تكلفة جديد (مثلاً: شحن وتوصيل)..." required />
-            <input type="number" step="0.01" min="0" name="price" style="width:110px;" placeholder="ج.م" required />
-            <button type="submit" class="btn-success-soft">+ إضافة</button>
-          </form>
-        </div>
-
-        <!-- 3. PROFIT ALLOCATION (توزيع الرقم المتبقي) -->
-        <div class="card">
-          <h3 class="card-title">
-            <span>📈 توزيع الرقم المتبقي بعد التكاليف (% من الصافي)</span>
-          </h3>
-          <p class="small-note" style="margin-top:0;">حدد بعد ما نخصم تكاليف الكرتونة والضرائب، الباقي يروح فين (صناديق، تطوير، خامات...).</p>
-          <form data-action="save-super-splits">
-            ${ps.map(sp => `
-              <div class="card-soft">
-                <div class="row-nowrap" style="margin-bottom:6px;">
-                  <input type="text" class="flex-1" data-ps-name="${esc(sp.id)}" value="${esc(sp.name)}" required />
-                  <input type="number" step="0.01" min="0" style="width:100px;" data-ps-pct="${esc(sp.id)}" value="${sp.pct}" placeholder="%" required />
-                  <button type="button" class="btn-danger-soft btn-sm" data-action="del-super-split" data-id="${esc(sp.id)}">✕</button>
-                </div>
-                <label class="row" style="gap:8px;font-size:13px;cursor:pointer;">
-                  <input type="checkbox" data-ps-tomats="${esc(sp.id)}" ${sp.toMats?'checked':''} />
-                  <span>تتحول تلقائياً لميزانية شراء الخامات (إعادة تدوير)</span>
-                </label>
-              </div>
-            `).join('')}
-            <button type="submit" class="btn-primary btn-block">💾 حفظ توزيع المتبقي</button>
-          </form>
-          <div class="divider"></div>
-          <form data-action="add-super-split" class="row-nowrap">
-            <input type="text" name="name" class="flex-1" placeholder="خانة توزيع جديدة..." required />
-            <input type="number" step="0.01" min="0" name="pct" style="width:100px;" placeholder="%" required />
-            <button type="submit" class="btn-success-soft">+ إضافة</button>
-          </form>
-        </div>
-
-        <!-- 4. APP CUSTOMIZER & GEOFENCE TOGGLE -->
-        <div class="card">
-          <h3 class="card-title">⚙️ تخصيص التطبيق وقفل اللوكيشن</h3>
-          <form data-action="save-super-app-config">
-            <div class="field"><label>اسم المنشأة / التطبيق</label><input type="text" name="companyName" value="${esc(DB.settings.companyName||'')}" /></div>
-            <div class="field"><label>مسمى الوحدة (كرتونة / درع / قطعة)</label><input type="text" name="cartonLabel" value="${esc(DB.settings.cartonLabel||'كرتونة')}" /></div>
-            <div class="row">
-              <div class="field flex-1"><label>نسبة الضريبة (%)</label><input type="number" step="0.01" name="tax" value="${esc(DB.settings.tax)}" placeholder="0" /></div>
-              <div class="field flex-1"><label>نسبة الهالك (%)</label><input type="number" step="0.01" name="waste" value="${esc(DB.settings.waste)}" placeholder="0" /></div>
-            </div>
-            <div class="field"><label>عمولة المندوب (ج.م / لكل وحدة مباعة)</label><input type="number" step="0.01" name="repEgp" value="${esc(DB.settings.repEgp)}" placeholder="0.00" /></div>
-            <div class="card-soft" style="margin-top:8px;">
-              <label class="row" style="gap:10px;font-weight:700;cursor:pointer;">
-                <input type="checkbox" name="enforceGeo" ${DB.settings.enforceGeo?'checked':''} />
-                <span>🔒 تفعيل شرط الموقع (المندوب ميفتحش معاه المحل إلا لما يكون في لوكيشن المحل)</span>
-              </label>
-              <div class="field" style="margin-top:8px;">
-                <label>نطاق السماح (متر)</label>
-                <input type="number" step="1" name="shopRadiusM" value="${esc(DB.settings.shopRadiusM||150)}" />
-              </div>
-            </div>
-            <button type="submit" class="btn-primary btn-block" style="margin-top:10px;">💾 حفظ إعدادات المحرك</button>
-          </form>
-        </div>
-      `;
+    function renderReports() {
+      let tS = 0, tP = 0, tQ = 0; for (const d of DB.deals) { const c = calcDeal(d, DB.settings); tS += c.total; tP += c.paid; tQ += c.totalQty; }
+      let tD = 0; for (const s of DB.shops) tD += getShopDebt(s.id);
+      return `<div class="card"><h3 class="card-title">📈 التقارير المالية</h3><div class="stats-grid">
+        <div class="stat-box"><div class="stat-label">إجمالي المبيعات</div><div class="stat-val text-primary">${esc(fmtMoney(tS))}</div></div>
+        <div class="stat-box"><div class="stat-label">الكراتين المباعة</div><div class="stat-val">${esc(fmtInt(tQ))}</div></div>
+        <div class="stat-box"><div class="stat-label">المحصل الفعلي</div><div class="stat-val text-success">${esc(fmtMoney(tP))}</div></div>
+        <div class="stat-box"><div class="stat-label">إجمالي الأجل</div><div class="stat-val text-danger">${esc(fmtMoney(tD))}</div></div>
+      </div></div>`;
     }
 
-    /* === 10) REPORTS VIEW === */
-    function renderReports(user) {
-      let tSales = 0, tPaid = 0, tQty = 0;
-      for (const d of DB.deals) {
-        const c = calcDeal(d, DB.settings);
-        tSales += c.total; tPaid += c.paid; tQty += c.totalQty;
-      }
-      let totalDebt = 0;
-      for (const s of DB.shops) totalDebt += getShopDebt(s.id);
-
-      return `
-        <div class="card">
-          <div class="row" style="justify-content:space-between;margin-bottom:8px;">
-            <h3 style="margin:0;">📈 التقارير المالية</h3>
-            <button type="button" class="btn-success btn-sm" data-action="export-csv">📥 تصدير CSV</button>
-          </div>
-          <div class="stats-grid">
-            <div class="stat-box"><div class="stat-label">المبيعات الكلية</div><div class="stat-val text-primary">${esc(fmtMoney(tSales))}</div></div>
-            <div class="stat-box"><div class="stat-label">الكراتين المباعة</div><div class="stat-val">${esc(fmtInt(tQty))} ك</div></div>
-            <div class="stat-box"><div class="stat-label">المحصل الفعلي</div><div class="stat-val text-success">${esc(fmtMoney(tPaid))}</div></div>
-            <div class="stat-box"><div class="stat-label">إجمالي الأجل للمحلات</div><div class="stat-val text-danger">${esc(fmtMoney(totalDebt))}</div></div>
-          </div>
-        </div>
-      `;
+    function renderSettings(cu) {
+      let shareUrl = ''; if (Store.mode === 'supabase') shareUrl = location.origin + location.pathname + '?sb=' + encodeURIComponent(Store.sbUrl) + '&sbkey=' + encodeURIComponent(Store.sbKey);
+      return `<div class="card"><h3 class="card-title">⚙️ الإعدادات والسحابة</h3>${shareUrl?`<div class="field"><label>رابط المشاركة</label><input type="text" readonly value="${esc(shareUrl)}" id="share-box" /></div><button type="button" class="btn-primary btn-block" data-action="copy-share-url" style="margin-bottom:8px;">📋 نسخ الرابط</button>`:''}<button type="button" class="btn-outline btn-block" data-action="open-db-config">إعداد Supabase</button></div>`;
     }
 
-    /* === 11) SETTINGS VIEW === */
-    function renderSettings() {
-      let shareUrl = '';
-      if (Store.mode === 'supabase') {
-        shareUrl = location.origin + location.pathname + '?sb=' + encodeURIComponent(Store.sbUrl) + '&sbkey=' + encodeURIComponent(Store.sbKey);
-      }
-      const logs = (DB.audit || []).slice(0, 30);
-
-      return `
-        <div class="card">
-          <h3 class="card-title">⚙️ إعدادات الربط</h3>
-          <div class="small-note" style="margin-bottom:8px;">حالة التخزين: <strong>${Store.mode==='supabase'?'متصل بسحابة Supabase ✓':'تخزين محلي'}</strong></div>
-          ${shareUrl ? `<div class="field"><label>رابط المشاركة للمناديب</label><input type="text" readonly value="${esc(shareUrl)}" id="share-box" /></div><button type="button" class="btn-primary btn-block" data-action="copy-share-url">📋 نسخ الرابط للمناديب</button>` : ''}
-          <div class="row" style="margin-top:10px;">
-            <button type="button" class="btn-outline flex-1" data-action="open-db-config">تعديل Supabase</button>
-          </div>
-        </div>
-        <div class="card">
-          <h3 class="card-title">🛡️ سجل العمليات والمراقبة (Audit Log)</h3>
-          ${!logs.length ? `<div class="small-note">لا توجد عمليات مسجلة.</div>` : `
-            <div class="table-wrap"><table><thead><tr><th>الوقت</th><th>المستخدم</th><th>العملية</th><th>البيان</th></tr></thead><tbody>
-              ${logs.map(l => `<tr><td>${esc(fmtDT(l.ts))}</td><td><strong>${esc(l.actorName)}</strong></td><td><span class="badge badge-primary">${esc(l.type)}</span></td><td class="small-note">${esc(l.summary)}</td></tr>`).join('')}
-            </tbody></table></div>
-          `}
-        </div>
-      `;
-    }
-
-    /* === MODALS (Checkpoints, PINs, Deal Editors) === */
     function renderModal() {
       const root = document.getElementById('modal-root'); if (!root) return;
       if (UI.modal === 'editPerms' && UI.editUserId) {
-        const u = DB.users.find(x => x.id === UI.editUserId);
-        if (!u) { UI.modal = null; root.innerHTML = ''; return; }
+        const u = DB.users.find(x => x.id === UI.editUserId); if (!u) { UI.modal = null; root.innerHTML = ''; return; }
         const uPerms = Array.isArray(u.permissions) ? u.permissions : defaultRepPerms();
-        root.innerHTML = `
-          <div class="modal-backdrop"><div class="modal-box">
-            <h3 style="margin:0 0 6px;">🔑 تحديد صلاحيات: ${esc(u.name)}</h3>
-            <p class="small-note" style="margin:0 0 12px;">اختر من الشيك بوكس ما يحق لهذا المندوب استخدامه.</p>
-            <form data-action="save-user-perms" data-id="${esc(u.id)}">
-              <div class="perm-grid">
-                ${ALL_PERMISSIONS.map(p => `
-                  <label class="perm-item">
-                    <input type="checkbox" name="perm" value="${esc(p.id)}" ${uPerms.includes(p.id)?'checked':''} />
-                    <span>${esc(p.label)}</span>
-                  </label>
-                `).join('')}
-              </div>
-              <div class="row" style="margin-top:14px;">
-                <button type="submit" class="btn-primary flex-1">حفظ الصلاحيات</button>
-                <button type="button" class="btn-outline flex-1" data-action="close-modal">إلغاء</button>
-              </div>
-            </form>
-          </div></div>
-        `;
+        root.innerHTML = `<div class="modal-backdrop"><div class="modal-box"><h3 style="margin:0 0 6px;">🔑 صلاحيات: ${esc(u.name)}</h3>
+          <form data-action="save-user-perms" data-id="${esc(u.id)}"><div class="perm-grid">${ALL_PERMISSIONS.map(p=>`<label class="perm-item"><input type="checkbox" name="perm" value="${esc(p.id)}" ${uPerms.includes(p.id)?'checked':''}/><span>${esc(p.label)}</span></label>`).join('')}</div>
+          <div class="row" style="margin-top:14px;"><button type="submit" class="btn-primary flex-1">حفظ</button><button type="button" class="btn-outline flex-1" data-action="close-modal">إلغاء</button></div></form>
+        </div></div>`;
       } else if (UI.modal === 'resetPin' && UI.editUserId) {
         const u = DB.users.find(x => x.id === UI.editUserId);
-        root.innerHTML = `
-          <div class="modal-backdrop"><div class="modal-box">
-            <h3 style="margin:0 0 6px;">🔒 تغيير PIN لـ: ${esc(u?u.name:'')}</h3>
-            <form data-action="submit-reset-pin" data-id="${esc(u?u.id:'')}">
-              <div class="field"><label>اكتب الرقم السري الجديد</label><input type="password" name="pin" minlength="4" inputmode="numeric" placeholder="••••" required /></div>
-              <div class="row">
-                <button type="submit" class="btn-primary flex-1">حفظ الـ PIN فوراً</button>
-                <button type="button" class="btn-outline flex-1" data-action="close-modal">إلغاء</button>
-              </div>
-            </form>
-          </div></div>
-        `;
+        root.innerHTML = `<div class="modal-backdrop"><div class="modal-box"><h3 style="margin:0 0 6px;">🔒 تغيير PIN لـ: ${esc(u?u.name:'')}</h3>
+          <form data-action="submit-reset-pin" data-id="${esc(u?u.id:'')}"><div class="field"><label>PIN الجديد</label><input type="password" name="pin" minlength="4" inputmode="numeric" required /></div><div class="row"><button type="submit" class="btn-primary flex-1">حفظ</button><button type="button" class="btn-outline flex-1" data-action="close-modal">إلغاء</button></div></form>
+        </div></div>`;
       } else if (UI.modal === 'addRep') {
-        root.innerHTML = `
-          <div class="modal-backdrop"><div class="modal-box">
-            <h3 style="margin:0 0 8px;">➕ إضافة يوزر / طيار جديد</h3>
-            <form data-action="submit-add-rep">
-              <div class="field"><label>الاسم</label><input type="text" name="name" required /></div>
-              <div class="field"><label>الرقم السري (PIN)</label><input type="password" name="pin" minlength="4" inputmode="numeric" placeholder="••••" required /></div>
-              <div class="row">
-                <button type="submit" class="btn-primary flex-1">إضافة</button>
-                <button type="button" class="btn-outline flex-1" data-action="close-modal">إلغاء</button>
-              </div>
-            </form>
-          </div></div>
-        `;
+        root.innerHTML = `<div class="modal-backdrop"><div class="modal-box"><h3 style="margin:0 0 8px;">➕ إضافة يوزر / طيار</h3>
+          <form data-action="submit-add-rep"><div class="field"><label>الاسم</label><input type="text" name="name" required /></div><div class="field"><label>PIN</label><input type="password" name="pin" minlength="4" inputmode="numeric" required /></div><div class="row"><button type="submit" class="btn-primary flex-1">إضافة</button><button type="button" class="btn-outline flex-1" data-action="close-modal">إلغاء</button></div></form>
+        </div></div>`;
       } else if (UI.modal === 'editDeal' && UI.editDealId) {
-        const d = DB.deals.find(x => x.id === UI.editDealId);
-        if (!d) { UI.modal = null; root.innerHTML = ''; return; }
-        root.innerHTML = `
-          <div class="modal-backdrop"><div class="modal-box">
-            <h3 style="margin:0 0 8px;">✏️ تعديل الفاتورة بأثر رجعي</h3>
-            <form data-action="submit-admin-edit-deal" data-id="${esc(d.id)}">
-              <div class="field"><label>المدفوع كاش</label><input type="number" step="0.01" min="0" name="paid" value="${esc(d.paid)}" required /></div>
-              <div class="field"><label>الملاحظة</label><input type="text" name="note" value="${esc(d.note||'')}" /></div>
-              <div class="row">
-                <button type="submit" class="btn-primary flex-1">حفظ التعديل</button>
-                <button type="button" class="btn-outline flex-1" data-action="close-modal">إلغاء</button>
-              </div>
-            </form>
-          </div></div>
-        `;
+        const d = DB.deals.find(x => x.id === UI.editDealId); if (!d) { UI.modal = null; root.innerHTML = ''; return; }
+        root.innerHTML = `<div class="modal-backdrop"><div class="modal-box"><h3 style="margin:0 0 8px;">✏️ تعديل الفاتورة</h3>
+          <form data-action="submit-admin-edit-deal" data-id="${esc(d.id)}"><div class="field"><label>المدفوع كاش</label><input type="number" step="0.01" min="0" name="paid" value="${esc(d.paid)}" required /></div><div class="field"><label>ملاحظة</label><input type="text" name="note" value="${esc(d.note||'')}" /></div><div class="row"><button type="submit" class="btn-primary flex-1">حفظ</button><button type="button" class="btn-outline flex-1" data-action="close-modal">إلغاء</button></div></form>
+        </div></div>`;
       } else if (UI.modal === 'dbConfig') {
-        root.innerHTML = `
-          <div class="modal-backdrop"><div class="modal-box">
-            <h3 style="margin:0 0 8px;">☁️ ربط سحابة Supabase</h3>
-            <form data-action="save-db-config">
-              <div class="field"><label>Supabase Project URL</label><input type="url" name="url" value="${esc(Store.sbUrl)}" placeholder="https://xxx.supabase.co" /></div>
-              <div class="field"><label>Anon Key</label><input type="text" name="key" value="${esc(Store.sbKey)}" placeholder="eyJ..." /></div>
-              <div class="row">
-                <button type="submit" class="btn-primary flex-1">اتصال وحفظ</button>
-                <button type="button" class="btn-outline flex-1" data-action="close-modal">إلغاء</button>
-              </div>
-            </form>
-          </div></div>
-        `;
-      } else {
-        root.innerHTML = '';
-      }
+        root.innerHTML = `<div class="modal-backdrop"><div class="modal-box"><h3 style="margin:0 0 8px;">☁️ ربط Supabase</h3>
+          <form data-action="save-db-config"><div class="field"><label>URL</label><input type="url" name="url" value="${esc(Store.sbUrl)}" placeholder="https://xxx.supabase.co" /></div><div class="field"><label>Key</label><input type="text" name="key" value="${esc(Store.sbKey)}" placeholder="eyJ..." /></div><div class="row"><button type="submit" class="btn-primary flex-1">اتصال</button><button type="button" class="btn-outline flex-1" data-action="close-modal">إلغاء</button></div></form>
+        </div></div>`;
+      } else root.innerHTML = '';
+    }
+    function askConfirm(msg, onYes) { UI.confirmData = { message: msg, onYes }; UI.modal = 'confirm'; renderModal(); }
+
+    function requestGPS(onDone) {
+      if (!('geolocation' in navigator)) { UI.gps = { status: 'err', lat: null, lng: null, err: 'لا يدعم GPS' }; render(); return; }
+      UI.gps = { status: 'loading', lat: null, lng: null, err: '' }; render();
+      navigator.geolocation.getCurrentPosition((p) => { UI.gps = { status: 'ok', lat: r4(p.coords.latitude), lng: r4(p.coords.longitude), err: '' }; if (onDone) onDone(p.coords.latitude, p.coords.longitude); else render(); },
+        () => { UI.gps = { status: 'err', lat: null, lng: null, err: 'تعذر التحديد' }; render(); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
     }
 
-    /* === INTERACTION LISTENERS === */
+    /* === EVENTS === */
+    async function runSafe(fn) { if (busySubmit) return; busySubmit = true; try { await fn(); } catch (e) {} finally { busySubmit = false; } }
+
     document.addEventListener('input', (e) => {
-      lastInputTs = Date.now();
-      const t = e.target, act = t.getAttribute('data-action');
+      lastInputTs = Date.now(); const t = e.target, act = t.getAttribute('data-action');
       if (act === 'search-shops') {
-        UI.shopSearch = t.value;
-        const slot = document.getElementById('shops-list-slot'), u = getCurrentUser();
-        if (slot && u) {
-          const q = UI.shopSearch.trim().toLowerCase();
-          const base = filterShopsForUser(u, DB.shops);
-          const shops = base.filter(s => !q || s.name.toLowerCase().includes(q) || s.owner.toLowerCase().includes(q) || s.phone.toLowerCase().includes(q));
-          slot.innerHTML = !shops.length ? `<div class="card" style="text-align:center;"><div class="small-note">مفيش محلات.</div></div>` : shops.map(s => {
-            const debt = getShopDebt(s.id), vi = getVisitInfo(s), zl = zoneLbl(s), zc = zoneColor(zl);
-            return `<div class="card shop-card" style="border-right:4px solid ${vi.color};" data-action="open-shop" data-id="${esc(s.id)}"><div class="row" style="justify-content:space-between;"><div><strong>${esc(s.name)}</strong> <span class="badge" style="background:${zc}20;color:${zc};font-size:11px;">${esc(zl)}</span><div class="small-note">👤 ${esc(s.owner)} | 📞 ${esc(s.phone)}</div></div><span class="badge ${debt>0.005?'badge-danger':'badge-success'}">${debt>0.005?esc(fmtMoney(debt)):'مسدد ✓'}</span></div></div>`;
-          }).join('');
-        }
+        UI.shopSearch = t.value; const slot = document.getElementById('shops-list-slot'), u = getCurrentUser();
+        if (slot && u) { const q = UI.shopSearch.trim().toLowerCase(), az = activeShopZones(), base = filterShopsForUser(u, DB.shops); const shops = base.filter(s => !q || s.name.toLowerCase().includes(q) || s.owner.toLowerCase().includes(q) || s.phone.toLowerCase().includes(q)); slot.innerHTML = !shops.length ? `<div class="card" style="text-align:center;"><div class="small-note">مفيش محلات.</div></div>` : shops.map(s => { const debt = getShopDebt(s.id), vi = getVisitInfo(s), zl = zoneLbl(s), zc = zoneColor(zl); return `<div class="card shop-card" style="border-right:4px solid ${vi.color};" data-action="open-shop" data-id="${esc(s.id)}"><div class="row" style="justify-content:space-between;"><div><strong>${esc(s.name)}</strong> <span class="badge" style="background:${zc}20;color:${zc};font-size:11px;">${esc(zl)}</span><div class="small-note">👤 ${esc(s.owner)} | 📞 ${esc(s.phone)}</div></div><span class="badge ${debt>0.005?'badge-danger':'badge-success'}">${debt>0.005?esc(fmtMoney(debt)):'مسدد ✓'}</span></div></div>`; }).join(''); }
       } else if (act === 'cart-qty-input') {
-        const pId = t.getAttribute('data-id');
-        const v = Math.max(0, toInt(parseNum(t.value)));
-        if (!UI.multiSaleCart[pId]) UI.multiSaleCart[pId] = { qty: v, price: 0 };
-        else UI.multiSaleCart[pId].qty = v;
+        const pId = t.getAttribute('data-id'), v = Math.max(0, toInt(parseNum(t.value)));
+        if (!UI.multiSaleCart[pId]) UI.multiSaleCart[pId] = { qty: v, price: 0 }; else UI.multiSaleCart[pId].qty = v;
         updateLiveReceiptDOM();
-      } else if (act === 'sale-paid-change') {
-        UI.salePaidAmount = t.value;
-        updateLiveReceiptDOM();
-      }
+      } else if (act === 'sale-paid-change') { UI.salePaidAmount = t.value; updateLiveReceiptDOM(); }
     });
 
     function updateLiveReceiptDOM() {
-      const box = document.getElementById('sale-receipt-box');
-      if (!box) return;
-      let total = 0, pcs = 0;
-      const lines = [];
+      const box = document.getElementById('sale-receipt-box'); if (!box) return;
+      let total = 0, pcs = 0; const lines = [];
       for (const [pId, it] of Object.entries(UI.multiSaleCart)) {
-        const prod = DB.products.find(p => p.id === pId);
-        const q = toInt(it.qty), pr = Number(it.price) || (prod?prod.price:0);
-        if (q > 0 && prod) {
-          const lt = r2(q * pr); total += lt; pcs += q;
-          lines.push(`<div class="row" style="justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--border);"><span>${esc(prod.name)} (${fmtInt(q)} × ${fmtMoney(pr)})</span><strong>${fmtMoney(lt)}</strong></div>`);
-        }
+        const prod = DB.products.find(p => p.id === pId), q = toInt(it.qty), pr = Number(it.price) || (prod?prod.price:0);
+        if (q > 0 && prod) { const lt = r2(q * pr); total += lt; pcs += q; lines.push(`<div class="row" style="justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--border);"><span>${esc(prod.name)} (${fmtInt(q)} × ${fmtMoney(pr)})</span><strong>${fmtMoney(lt)}</strong></div>`); }
       }
-      const paid = parseNum(UI.salePaidAmount) || 0;
-      const rem = r2(total - paid);
-      box.innerHTML = `
-        <h4 style="margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;"><span>🧾 ريسيت الفاتورة</span><span>${fmtInt(pcs)} ${esc(DB.settings.cartonLabel||'كرتونة')}</span></h4>
-        ${!lines.length ? `<div class="small-note" style="text-align:center;">اختر كمية صنف أو أكثر للبدء.</div>` : `
+      const paid = parseNum(UI.salePaidAmount) || 0, rem = r2(total - paid);
+      box.innerHTML = `<h4 style="margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;"><span>🧾 ريسيت الفاتورة</span><span>${fmtInt(pcs)} ${esc(DB.settings.cartonLabel||'كرتونة')}</span></h4>
+        ${!lines.length ? `<div class="small-note" style="text-align:center;">اختر الكميات للبدء.</div>` : `
           <div style="margin-bottom:8px;">${lines.join('')}</div>
-          <div class="row" style="justify-content:space-between;font-size:16px;"><span>إجمالي الفاتورة:</span><strong class="text-primary" style="font-size:20px;">${fmtMoney(total)}</strong></div>
+          <div class="row" style="justify-content:space-between;font-size:16px;"><span>الإجمالي:</span><strong class="text-primary" style="font-size:20px;">${fmtMoney(total)}</strong></div>
           <div class="row" style="justify-content:space-between;margin-top:4px;"><span>المتبقي آجل:</span><strong class="${rem>0?'text-danger':'text-success'}" style="font-size:18px;">${fmtMoney(rem)}</strong></div>
-        `}
-      `;
-      const submitBtn = document.querySelector('form[data-action="submit-multi-sale"] button[type="submit"]');
-      if (submitBtn) submitBtn.disabled = (total <= 0);
+        `}`;
+      const sb = document.querySelector('form[data-action="submit-multi-sale"] button[type="submit"]'); if (sb) sb.disabled = (total <= 0);
     }
 
     document.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-action]'); if (!btn) return;
       const act = btn.getAttribute('data-action'), id = btn.getAttribute('data-id'), user = getCurrentUser();
 
-      if (act === 'switch-tab') {
-        UI.tab = btn.getAttribute('data-tab'); UI.selectedShopId = null; render();
-      } else if (act === 'set-map-zone') {
-        UI.mapZone = btn.getAttribute('data-val'); render();
-      } else if (act === 'open-shop' || act === 'close-shop') {
-        UI.selectedShopId = (act==='open-shop'?id:null);
-        UI.multiSaleCart = {}; UI.salePaidAmount = ''; UI.saleNote = '';
-        render();
-      } else if (act === 'set-shop-action') {
-        UI.shopAction = btn.getAttribute('data-val'); render();
-      } else if (act === 'set-inv-sub') {
-        UI.invSub = btn.getAttribute('data-val'); render();
-      } else if (act === 'toggle-add-shop') {
-        UI.showAddShop = !UI.showAddShop; render();
-      } else if (act === 'cart-qty-step') {
-        const pId = id, step = Number(btn.getAttribute('data-step')) || 0;
-        const prod = DB.products.find(p => p.id === pId);
-        const c = DB.cust.find(x => x.repId === effRepId(user) && x.productId === pId);
-        const maxQ = c ? c.qty : 9999;
-        if (!UI.multiSaleCart[pId]) UI.multiSaleCart[pId] = { qty: 0, price: c?c.price:(prod?prod.price:0) };
-        const nextQ = Math.max(0, Math.min(maxQ, toInt(UI.multiSaleCart[pId].qty) + step));
-        UI.multiSaleCart[pId].qty = nextQ;
-        const inp = document.querySelector(`input[data-action="cart-qty-input"][data-id="${pId}"]`);
-        if (inp) inp.value = nextQ;
+      if (act === 'switch-tab') { UI.tab = btn.getAttribute('data-tab'); UI.selectedShopId = null; render({ fresh: true, centerNav: true }); }
+      else if (act === 'set-map-zone') { UI.mapZone = btn.getAttribute('data-val'); render(); }
+      else if (act === 'toggle-map-route') { UI.mapShowRoute = !UI.mapShowRoute; render(); }
+      else if (act === 'open-shop' || act === 'close-shop') { UI.selectedShopId = (act==='open-shop'?id:null); UI.multiSaleCart = {}; UI.salePaidAmount = ''; UI.saleNote = ''; render({ fresh: true }); }
+      else if (act === 'set-shop-action') { UI.shopAction = btn.getAttribute('data-val'); render({ fresh: true }); }
+      else if (act === 'set-inv-sub') { UI.invSub = btn.getAttribute('data-val'); render(); }
+      else if (act === 'toggle-add-shop') { UI.showAddShop = !UI.showAddShop; if (UI.showAddShop) requestGPS(); else { UI.mapPickMode = false; UI.mapPickedLoc = null; render(); } }
+      else if (act === 'retry-gps') requestGPS();
+      else if (act === 'pick-new-shop-on-map' || act === 'start-map-add-shop') { UI.tab = 'map'; UI.selectedShopId = null; UI.mapPickMode = 'new'; UI.mapPickedLoc = UI.gps.status === 'ok' ? { lat: UI.gps.lat, lng: UI.gps.lng } : null; render({ fresh: true, centerNav: true }); }
+      else if (act === 'cancel-map-pick') { UI.mapPickMode = false; UI.mapPickedLoc = null; render(); }
+      else if (act === 'cart-qty-step') {
+        const step = Number(btn.getAttribute('data-step')) || 0, c = DB.cust.find(x => x.repId === effRepId(user) && x.productId === id), maxQ = c ? c.qty : 9999;
+        if (!UI.multiSaleCart[id]) UI.multiSaleCart[id] = { qty: 0, price: c ? c.price : 0 };
+        const nextQ = Math.max(0, Math.min(maxQ, toInt(UI.multiSaleCart[id].qty) + step));
+        UI.multiSaleCart[id].qty = nextQ;
+        const inp = document.querySelector(`input[data-action="cart-qty-input"][data-id="${id}"]`); if (inp) inp.value = nextQ;
         updateLiveReceiptDOM();
       } else if (act === 'sale-pay-full') {
-        const total = Number(btn.getAttribute('data-total')) || 0;
-        UI.salePaidAmount = String(total);
-        const inp = document.getElementById('sale-paid-inp');
-        if (inp) inp.value = total;
-        updateLiveReceiptDOM();
-      } else if (act === 'logout') {
-        Session.clear(); UI.tab = null; render();
-      } else if (act === 'open-db-config') {
-        UI.modal = 'dbConfig'; renderModal();
-      } else if (act === 'close-modal') {
-        UI.modal = null; renderModal();
-      } else if (act === 'open-add-rep-modal') {
-        UI.modal = 'addRep'; renderModal();
-      } else if (act === 'open-edit-user-perms') {
-        UI.editUserId = id; UI.modal = 'editPerms'; renderModal();
-      } else if (act === 'open-reset-pin-modal') {
-        UI.editUserId = id; UI.modal = 'resetPin'; renderModal();
-      } else if (act === 'admin-edit-deal') {
-        UI.editDealId = id; UI.modal = 'editDeal'; renderModal();
-      } else if (act === 'admin-delete-zone' && user && user.role === 'admin') {
-        const zones = allZones();
-        if (zones.length <= 1) { showToast('لازم تسيب زون واحدة على الأقل', 'err'); return; }
-        const next = zones.filter(z => z !== id);
-        Store.putDoc('settings', Object.assign({}, DB.settings, { zones: next })).then(() => {
-          showToast('تم حذف الزون بنجاح ✓', 'ok'); render();
-        });
-      } else if (act === 'admin-edit-shop-zone' && user && user.role === 'admin') {
-        const sh = DB.shops.find(s => s.id === id);
-        const zones = allZones();
-        const next = prompt('اكتب اسم الزون للمحل (' + zones.join(', ') + '):', zoneLbl(sh));
-        if (next && next.trim()) {
-          Store.putDoc('shops', Object.assign({}, sh, { zone: next.trim() })).then(() => {
-            showToast('تم نقل المحل إلى ' + next + ' ✓', 'ok'); render();
-          });
-        }
-      } else if (act === 'admin-edit-debt' && user && user.role === 'admin') {
-        const curD = getShopDebt(id);
-        const next = prompt('اكتب رصيد الأجل الجديد للمحل:', curD);
-        if (next !== null && next !== '') {
-          const diff = r2(parseNum(next) - curD);
-          if (diff !== 0) {
-            Store.putDoc('deals', {
-              id: uid('d'), shopId: id, repId: user.id, name: 'تسوية أجل إدارية',
-              qty: 0, cost: 0, price: 0, paid: -diff, ts: Date.now(), note: 'تعديل يدوي'
-            }).then(() => { showToast('تم تعديل أجل المحل ✓', 'ok'); render(); });
-          }
-        }
-      } else if (act === 'del-super-cost-item' && user && user.role === 'admin') {
-        const next = (DB.settings.costItems || []).filter(x => x.id !== id);
-        Store.putDoc('settings', Object.assign({}, DB.settings, { costItems: next })).then(() => { showToast('تم الحذف', 'ok'); render(); });
-      } else if (act === 'del-super-split' && user && user.role === 'admin') {
-        const next = (DB.settings.profitSplits || []).filter(x => x.id !== id);
-        Store.putDoc('settings', Object.assign({}, DB.settings, { profitSplits: next })).then(() => { showToast('تم الحذف', 'ok'); render(); });
+        const tot = Number(btn.getAttribute('data-total')) || 0; UI.salePaidAmount = String(tot);
+        const inp = document.getElementById('sale-paid-inp'); if (inp) inp.value = tot; updateLiveReceiptDOM();
+      } else if (act === 'logout') { Session.clear(); UI.tab = null; UI.selectedShopId = null; render({ fresh: true }); }
+      else if (act === 'open-db-config') { UI.modal = 'dbConfig'; renderModal(); }
+      else if (act === 'close-modal') { UI.modal = null; renderModal(); }
+      else if (act === 'open-add-rep-modal') { UI.modal = 'addRep'; renderModal(); }
+      else if (act === 'open-edit-user-perms') { UI.editUserId = id; UI.modal = 'editPerms'; renderModal(); }
+      else if (act === 'open-reset-pin-modal') { UI.editUserId = id; UI.modal = 'resetPin'; renderModal(); }
+      else if (act === 'admin-edit-deal') { UI.editDealId = id; UI.modal = 'editDeal'; renderModal(); }
+      else if (act === 'admin-delete-zone' && user && user.role === 'admin') {
+        const zones = allZones(); if (zones.length <= 1) { showToast('لازم تسيب زون واحدة', 'err'); return; }
+        Store.putDoc('settings', Object.assign({}, DB.settings, { zones: zones.filter(z => z !== id) })).then(() => { showToast('تم الحذف', 'ok'); render(); });
       } else if (act === 'toggle-rep-present' && user && user.role === 'admin') {
-        const r = DB.users.find(u => u.id === id); if (!r) return;
-        const next = !isRepPresentToday(r);
-        Store.putDoc('users', Object.assign({}, r, { attDate: todayKey(), present: next, todayZone: next ? (r.todayZone || allZones()[0]) : '' })).then(() => {
-          showToast(r.name + ': ' + (next?'حاضر ✓':'غياب'), 'ok'); render();
-        });
+        const r = DB.users.find(u => u.id === id); if (!r) return; const next = !isRepPresentToday(r);
+        Store.putDoc('users', Object.assign({}, r, { attDate: todayKey(), present: next, todayZone: next ? (r.todayZone || allZones()[0]) : '' })).then(() => { showToast(r.name + ': ' + (next?'حاضر ✓':'غياب'), 'ok'); render(); });
       } else if (act === 'settle-full-amt') {
-        const sel = document.getElementById('settle-rep-sel');
-        if (sel && sel.value) {
-          const c = calcRepCashInHand(sel.value);
-          const inp = document.getElementById('settle-amt-inp');
-          if (inp) inp.value = Math.max(0, c);
-        }
+        const sel = document.getElementById('settle-rep-sel'); if (sel && sel.value) { const c = calcRepCashInHand(sel.value), inp = document.getElementById('settle-amt-inp'); if (inp) inp.value = Math.max(0, c); }
       } else if (act === 'quick-settle-rep') {
-        UI.tab = 'settle'; render();
-        setTimeout(() => {
-          const sel = document.getElementById('settle-rep-sel');
-          if (sel) { sel.value = id; sel.dispatchEvent(new Event('change')); }
-          const inp = document.getElementById('settle-amt-inp');
-          if (inp) inp.value = Math.max(0, Number(btn.getAttribute('data-amt')) || 0);
-        }, 80);
-      } else if (act === 'delete-settlement' && user && user.role === 'admin') {
-        Store.deleteDoc('settlements', id).then(() => { showToast('تم الحذف', 'ok'); render(); });
-      } else if (act === 'admin-delete-deal' && user && user.role === 'admin') {
-        Store.deleteDoc('deals', id).then(() => { showToast('تم حذف العملية ✓', 'ok'); render(); });
+        UI.tab = 'settle'; render(); setTimeout(() => { const sel = document.getElementById('settle-rep-sel'); if (sel) { sel.value = id; sel.dispatchEvent(new Event('change')); } const inp = document.getElementById('settle-amt-inp'); if (inp) inp.value = Math.max(0, Number(btn.getAttribute('data-amt')) || 0); }, 80);
+      } else if (act === 'delete-settlement' && user && user.role === 'admin') { Store.deleteDoc('settlements', id).then(() => { showToast('تم الحذف', 'ok'); render(); }); }
+      else if (act === 'admin-delete-deal' && user && user.role === 'admin') { Store.deleteDoc('deals', id).then(() => { showToast('تم الحذف ✓', 'ok'); render(); }); }
+      else if (act === 'admin-edit-debt' && user && user.role === 'admin') {
+        const curD = getShopDebt(id), next = prompt('اكتب الأجل الجديد للمحل:', curD);
+        if (next !== null && next !== '') { const diff = r2(parseNum(next) - curD); if (diff !== 0) Store.putDoc('deals', { id: uid('d'), shopId: id, repId: user.id, name: 'تسوية أجل', qty: 0, cost: 0, price: 0, paid: -diff, ts: Date.now(), note: 'تعديل إداري' }).then(() => { showToast('تم التعديل ✓', 'ok'); render(); }); }
       } else if (act === 'quick-adjust-stock' && user && user.role === 'admin') {
-        const p = DB.products.find(x => x.id === id);
-        if (p) {
-          const nv = prompt('الرصيد الفعلي للصنف بالمخزن (عدد صحيح):', p.stock);
-          if (nv !== null && Number.isInteger(toInt(nv))) {
-            Store.putDoc('products', Object.assign({}, p, { stock: toInt(nv) })).then(() => { showToast('تم تعديل الرصيد ✓', 'ok'); render(); });
-          }
-        }
-      } else if (act === 'delete-product' && user && user.role === 'admin') {
-        Store.deleteDoc('products', id).then(() => { showToast('تم الحذف', 'ok'); render(); });
-      } else if (act === 'delete-mat' && user && user.role === 'admin') {
-        Store.deleteDoc('mats', id).then(() => { showToast('تم الحذف', 'ok'); render(); });
-      } else if (act === 'delete-user' && user && user.role === 'admin') {
-        Store.deleteDoc('users', id).then(() => { showToast('تم الحذف', 'ok'); render(); });
-      } else if (act === 'copy-share-url') {
-        const inp = document.getElementById('share-box');
-        if (inp) navigator.clipboard?.writeText(inp.value).then(() => showToast('تم نسخ الرابط ✓', 'ok'));
-      } else if (act === 'locate-my-pos') {
-        if ('geolocation' in navigator) {
-          navigator.geolocation.getCurrentPosition(p => {
-            UI.routeStart = { lat: r4(p.coords.latitude), lng: r4(p.coords.longitude) };
-            if (leafletMap) leafletMap.setView([UI.routeStart.lat, UI.routeStart.lng], 15);
-            syncLeafletLayers();
-            showToast('تم تحديد موقعك ✓', 'ok');
-          });
-        }
+        const p = DB.products.find(x => x.id === id); if (p) { const nv = prompt('الرصيد الفعلي للصنف:', p.stock); if (nv !== null && Number.isInteger(toInt(nv))) Store.putDoc('products', Object.assign({}, p, { stock: toInt(nv) })).then(() => { showToast('تم التعديل ✓', 'ok'); render(); }); }
+      } else if (act === 'delete-product' && user && user.role === 'admin') { Store.deleteDoc('products', id).then(() => { showToast('تم الحذف', 'ok'); render(); }); }
+      else if (act === 'delete-mat' && user && user.role === 'admin') { Store.deleteDoc('mats', id).then(() => { showToast('تم الحذف', 'ok'); render(); }); }
+      else if (act === 'delete-user' && user && user.role === 'admin') { Store.deleteDoc('users', id).then(() => { showToast('تم الحذف', 'ok'); render(); }); }
+      else if (act === 'locate-my-pos') {
+        if ('geolocation' in navigator) navigator.geolocation.getCurrentPosition(p => { UI.routeStart = { lat: r4(p.coords.latitude), lng: r4(p.coords.longitude) }; if (leafletMap) leafletMap.setView([UI.routeStart.lat, UI.routeStart.lng], 15); syncLeafletLayers(); showToast('تم تحديد موقعك ✓', 'ok'); });
       }
     });
 
     document.addEventListener('change', (e) => {
       const t = e.target, act = t.getAttribute('data-action'), id = t.getAttribute('data-id');
       if (act === 'change-rep-zone') {
-        const r = DB.users.find(u => u.id === id); if (!r) return;
-        const z = t.value;
-        Store.putDoc('users', Object.assign({}, r, { attDate: todayKey(), present: Boolean(z), todayZone: z })).then(() => {
-          showToast('تم تغيير زون المندوب ✓', 'ok'); render();
-        });
+        const r = DB.users.find(u => u.id === id); if (!r) return; const z = t.value;
+        Store.putDoc('users', Object.assign({}, r, { attDate: todayKey(), present: Boolean(z), todayZone: z })).then(() => { showToast('تم تغيير زون المندوب ✓', 'ok'); render(); });
       } else if (act === 'settle-rep-change') {
-        const box = document.getElementById('settle-details-box'), repId = t.value;
-        if (!box) return;
-        if (!repId) { box.innerHTML = ''; return; }
-        const c = calcRepCashInHand(repId);
+        const box = document.getElementById('settle-details-box'), repId = t.value; if (!box) return;
+        if (!repId) { box.innerHTML = ''; return; } const c = calcRepCashInHand(repId);
         box.innerHTML = `<div class="card" style="padding:10px;margin-bottom:0;"><div class="row" style="justify-content:space-between;"><span>الكاش في ذمته الآن:</span><strong class="${c>0?'text-danger':'text-success'}" style="font-size:18px;">${fmtMoney(c)}</strong></div></div>`;
-        const inp = document.getElementById('settle-amt-inp');
-        if (inp && c > 0) inp.value = c;
+        const inp = document.getElementById('settle-amt-inp'); if (inp && c > 0) inp.value = c;
       }
     });
 
     document.addEventListener('submit', (e) => {
-      const form = e.target.closest('form[data-action]'); if (!form) return;
-      e.preventDefault();
-      const act = form.getAttribute('data-action'), id = form.getAttribute('data-id'), user = getCurrentUser();
+      const form = e.target.closest('form[data-action]'); if (!form) return; e.preventDefault();
+      const a = form.getAttribute('data-action'), id = form.getAttribute('data-id'), user = getCurrentUser();
 
-      if (act === 'setup-admin') {
-        const name = form.querySelector('[name="name"]').value.trim();
-        const pin = form.querySelector('[name="pin"]').value.trim();
-        const master = {
-          id: uid('u'), name, pin: hashPin(pin), role: 'admin',
-          permissions: ALL_PERMISSIONS.map(p => p.id), skip: []
-        };
-        Store.putDoc('users', master).then(() => {
-          Session.set(master.id);
-          UI.tab = 'home';
-          showToast('تم إنشاء السوبر أدمن بنجاح ✓', 'ok');
-          render();
-        });
-      } else if (act === 'login') {
-        const name = form.querySelector('[name="name"]').value.trim().toLowerCase();
-        const pin = form.querySelector('[name="pin"]').value.trim();
+      if (a === 'save-db-config') {
+        const url = (form.querySelector('[name="url"]').value||'').trim().replace(/\/+$/,''), key = (form.querySelector('[name="key"]').value||'').trim();
+        UI.modal = null; renderModal();
+        let nh = location.pathname; if (url && key) nh += '?sb=' + encodeURIComponent(url) + '&sbkey=' + encodeURIComponent(key);
+        history.replaceState(null, '', nh); Session.clear(); UI.tab = null; UI.selectedShopId = null; Store.ready = false; render({ fresh: true });
+        Store.init().finally(() => render());
+      } else if (a === 'setup-admin') {
+        const name = form.querySelector('[name="name"]').value.trim(), pin = form.querySelector('[name="pin"]').value.trim();
+        const master = { id: uid('u'), name, pin: hashPin(pin), role: 'admin', permissions: ALL_PERMISSIONS.map(p => p.id), skip: [] };
+        Store.putDoc('users', master).then(() => { Session.set(master.id); UI.tab = 'home'; showToast('تم التأسيس ✓', 'ok'); render({ fresh: true, centerNav: true }); });
+      } else if (a === 'login') {
+        const name = form.querySelector('[name="name"]').value.trim().toLowerCase(), pin = form.querySelector('[name="pin"]').value.trim();
         const found = DB.users.find(u => u.name.trim().toLowerCase() === name && verifyPin(pin, u.pin));
-        if (!found) { showToast('اسم المستخدم أو الرقم السري غير صحيح', 'err'); return; }
-        Session.set(found.id);
-        UI.tab = 'home';
-        showToast('أهلاً بك يا ' + found.name, 'ok');
-        render();
-      } else if (act === 'admin-add-zone' && user && user.role === 'admin') {
-        const zName = (form.querySelector('[name="zoneName"]').value || '').trim();
-        if (!zName) return;
-        const cur = allZones();
-        if (cur.includes(zName)) { showToast('الزون دي موجودة بالفعل', 'info'); return; }
-        Store.putDoc('settings', Object.assign({}, DB.settings, { zones: cur.concat([zName]) })).then(() => {
-          showToast('تمت إضافة زون: ' + zName + ' ✓', 'ok'); render();
-        });
-      } else if (act === 'save-super-cost-items' && user && user.role === 'admin') {
-        const items = (DB.settings.costItems || []).map(it => {
-          const nEl = form.querySelector('[data-ci-name="'+CSS.escape(it.id)+'"]');
-          const pEl = form.querySelector('[data-ci-price="'+CSS.escape(it.id)+'"]');
-          const pv = pEl ? pEl.value.trim() : '';
-          return { id: it.id, name: nEl ? nEl.value.trim() : it.name, price: pv===''?'':parseNum(pv) };
-        });
-        Store.putDoc('settings', Object.assign({}, DB.settings, { costItems: items })).then(() => {
-          showToast('تم حفظ بنود التكلفة المباشرة ✓', 'ok'); render();
-        });
-      } else if (act === 'add-super-cost-item' && user && user.role === 'admin') {
-        const nm = form.querySelector('[name="name"]').value.trim();
-        const pr = parseNum(form.querySelector('[name="price"]').value);
-        const next = (DB.settings.costItems || []).concat([{ id: uid('ci'), name: nm, price: pr }]);
-        Store.putDoc('settings', Object.assign({}, DB.settings, { costItems: next })).then(() => {
-          showToast('تمت إضافة بند التكلفة ✓', 'ok'); render();
-        });
-      } else if (act === 'save-super-splits' && user && user.role === 'admin') {
-        const sps = (DB.settings.profitSplits || []).map(sp => {
-          const nEl = form.querySelector('[data-ps-name="'+CSS.escape(sp.id)+'"]');
-          const pEl = form.querySelector('[data-ps-pct="'+CSS.escape(sp.id)+'"]');
-          const mEl = form.querySelector('[data-ps-tomats="'+CSS.escape(sp.id)+'"]');
-          return { id: sp.id, name: nEl ? nEl.value.trim() : sp.name, pct: parseNum(pEl.value) || 0, toMats: mEl ? mEl.checked : false };
-        });
-        Store.putDoc('settings', Object.assign({}, DB.settings, { profitSplits: sps })).then(() => {
-          showToast('تم حفظ قواعد توزيع المتبقي ✓', 'ok'); render();
-        });
-      } else if (act === 'add-super-split' && user && user.role === 'admin') {
-        const nm = form.querySelector('[name="name"]').value.trim();
-        const pct = parseNum(form.querySelector('[name="pct"]').value);
-        const next = (DB.settings.profitSplits || []).concat([{ id: uid('ps'), name: nm, pct: pct||0, toMats: false }]);
-        Store.putDoc('settings', Object.assign({}, DB.settings, { profitSplits: next })).then(() => {
-          showToast('تمت إضافة خانة التوزيع ✓', 'ok'); render();
-        });
-      } else if (act === 'save-super-app-config' && user && user.role === 'admin') {
-        const companyName = form.querySelector('[name="companyName"]').value.trim();
-        const cartonLabel = form.querySelector('[name="cartonLabel"]').value.trim();
-        const tax = parseNum(form.querySelector('[name="tax"]').value) || 0;
-        const waste = parseNum(form.querySelector('[name="waste"]').value) || 0;
-        const repEgp = parseNum(form.querySelector('[name="repEgp"]').value) || 0;
-        const enforceGeo = form.querySelector('[name="enforceGeo"]').checked;
-        const shopRadiusM = toInt(form.querySelector('[name="shopRadiusM"]').value) || 150;
-
-        Store.putDoc('settings', Object.assign({}, DB.settings, {
-          companyName, cartonLabel, tax, waste, repEgp, enforceGeo, shopRadiusM
-        })).then(() => {
-          showToast('تم تحديث إعدادات النظام بالكامل ✓', 'ok'); render();
-        });
-      } else if (act === 'submit-multi-sale' && user) {
+        if (!found) { showToast('بيانات الدخول غلط', 'err'); return; }
+        Session.set(found.id); UI.tab = 'home'; showToast('أهلاً يا ' + found.name, 'ok'); render({ fresh: true, centerNav: true });
+      } else if (a === 'submit-multi-sale' && user) {
         const items = [];
         for (const [pId, it] of Object.entries(UI.multiSaleCart)) {
-          const q = toInt(it.qty);
-          if (q > 0) {
-            const prod = DB.products.find(p => p.id === pId);
-            const c = DB.cust.find(x => x.repId === effRepId(user) && x.productId === pId);
-            const pr = Number(it.price) || (c ? c.price : (prod ? prod.price : 0));
-            items.push({ productId: pId, name: prod?prod.name:'صنف', qty: q, price: pr, cost: prod?prod.cost:0 });
-          }
+          const q = toInt(it.qty); if (q > 0) { const prod = DB.products.find(p => p.id === pId), c = DB.cust.find(x => x.repId === effRepId(user) && x.productId === pId); const pr = Number(it.price) || (c ? c.price : (prod ? prod.price : 0)); items.push({ productId: pId, name: prod?prod.name:'صنف', qty: q, price: pr, cost: prod?prod.cost:0 }); }
         }
-        if (!items.length) { showToast('اختر صنفاً واحداً على الأقل', 'err'); return; }
-
-        const paid = Math.max(0, parseNum(document.getElementById('sale-paid-inp')?.value) || 0);
-        const note = (document.getElementById('sale-note-inp')?.value || '').trim();
-
-        Promise.all(items.map(it => {
-          const c = DB.cust.find(x => x.repId === effRepId(user) && x.productId === it.productId);
-          if (c) return Store.putDoc('cust', Object.assign({}, c, { qty: Math.max(0, c.qty - it.qty) }));
-          return Promise.resolve();
-        })).then(() => {
-          return Store.putDoc('deals', {
-            id: uid('d'), shopId: id, repId: effRepId(user),
-            items, qty: items.reduce((s,i)=>s+i.qty, 0),
-            price: 0, cost: 0, paid, note, ts: Date.now()
-          });
+        if (!items.length) { showToast('اختر أصناف للبيع', 'err'); return; }
+        const paid = Math.max(0, parseNum(document.getElementById('sale-paid-inp')?.value) || 0), note = (document.getElementById('sale-note-inp')?.value || '').trim();
+        Promise.all(items.map(it => { const c = DB.cust.find(x => x.repId === effRepId(user) && x.productId === it.productId); if (c) return Store.putDoc('cust', Object.assign({}, c, { qty: Math.max(0, c.qty - it.qty) })); return Promise.resolve(); })).then(() => {
+          return Store.putDoc('deals', { id: uid('d'), shopId: id, repId: effRepId(user), items, qty: items.reduce((s,i)=>s+i.qty,0), price: 0, cost: 0, paid, note, ts: Date.now() });
         }).then(() => {
-          const sh = DB.shops.find(s => s.id === id);
-          if (sh) Store.putDoc('shops', Object.assign({}, sh, { lastVisitTs: Date.now() }));
-          logAudit(user, 'فاتورة بيع', (sh?sh.name:id) + ' (إجمالي ' + items.length + ' أصناف)');
-          UI.multiSaleCart = {}; UI.salePaidAmount = ''; UI.saleNote = '';
-          showToast('تم تسجيل الفاتورة بنجاح ✓', 'ok'); render();
+          const sh = DB.shops.find(s => s.id === id); if (sh) Store.putDoc('shops', Object.assign({}, sh, { lastVisitTs: Date.now() }));
+          logAudit(user, 'فاتورة بيع', (sh?sh.name:id)); UI.multiSaleCart = {}; UI.salePaidAmount = ''; UI.saleNote = '';
+          showToast('تم تسجيل الفاتورة ✓', 'ok'); render();
         });
-      } else if (act === 'submit-collect' && user) {
-        const amt = parseNum(form.querySelector('[name="amount"]').value);
-        const note = (form.querySelector('[name="note"]').value || '').trim();
-        Store.putDoc('deals', {
-          id: uid('d'), shopId: id, repId: effRepId(user),
-          name: 'تحصيل آجل', qty: 0, price: 0, cost: 0, paid: amt, note, ts: Date.now()
-        }).then(() => {
-          const sh = DB.shops.find(s => s.id === id);
-          if (sh) Store.putDoc('shops', Object.assign({}, sh, { lastVisitTs: Date.now() }));
-          showToast('تم تسجيل التحصيل ✓', 'ok'); render();
+      } else if (a === 'submit-collect' && user) {
+        const amt = parseNum(form.querySelector('[name="amount"]').value), note = (form.querySelector('[name="note"]').value || '').trim();
+        Store.putDoc('deals', { id: uid('d'), shopId: id, repId: effRepId(user), name: 'تحصيل آجل', qty: 0, price: 0, cost: 0, paid: amt, note, ts: Date.now() }).then(() => {
+          const sh = DB.shops.find(s => s.id === id); if (sh) Store.putDoc('shops', Object.assign({}, sh, { lastVisitTs: Date.now() }));
+          showToast('تم التحصيل ✓', 'ok'); render();
         });
-      } else if (act === 'submit-visit' && user) {
+      } else if (a === 'submit-visit' && user) {
         const note = (form.querySelector('[name="note"]').value || '').trim();
-        Store.putDoc('deals', {
-          id: uid('d'), shopId: id, repId: effRepId(user),
-          name: 'زيارة محل', qty: 0, price: 0, cost: 0, paid: 0, note, ts: Date.now()
-        }).then(() => {
-          const sh = DB.shops.find(s => s.id === id);
-          if (sh) Store.putDoc('shops', Object.assign({}, sh, { lastVisitTs: Date.now() }));
+        Store.putDoc('deals', { id: uid('d'), shopId: id, repId: effRepId(user), name: 'زيارة محل', qty: 0, price: 0, cost: 0, paid: 0, note, ts: Date.now() }).then(() => {
+          const sh = DB.shops.find(s => s.id === id); if (sh) Store.putDoc('shops', Object.assign({}, sh, { lastVisitTs: Date.now() }));
           showToast('تم تسجيل الزيارة ✓', 'ok'); render();
         });
-      } else if (act === 'submit-return' && user) {
-        const pid = form.querySelector('[name="productId"]').value;
-        const qty = toInt(form.querySelector('[name="qty"]').value);
-        const cash = parseNum(form.querySelector('[name="cash"]').value) || 0;
-        const note = (form.querySelector('[name="note"]').value || '').trim();
-        const prod = DB.products.find(p => p.id === pid);
-        const price = prod ? prod.price : 0;
-
-        const c = DB.cust.find(x => x.repId === effRepId(user) && x.productId === pid);
-        const nextQ = (c ? c.qty : 0) + qty;
-        Store.putDoc('cust', { id: effRepId(user) + '_' + pid, repId: effRepId(user), productId: pid, qty: nextQ, price }).then(() => {
-          return Store.putDoc('deals', {
-            id: uid('d'), shopId: id, repId: effRepId(user), productId: pid,
-            name: (prod?prod.name:'صنف') + ' (مرتجع)',
-            qty: -qty, price, cost: prod?prod.cost:0, paid: -cash, note, ts: Date.now()
-          });
-        }).then(() => {
-          showToast('تم تسجيل المرتجع ✓', 'ok'); render();
+      } else if (a === 'submit-return' && user) {
+        const pid = form.querySelector('[name="productId"]').value, qty = toInt(form.querySelector('[name="qty"]').value), cash = parseNum(form.querySelector('[name="cash"]').value) || 0, note = (form.querySelector('[name="note"]').value || '').trim();
+        const prod = DB.products.find(p => p.id === pid), price = prod ? prod.price : 0, cid = effRepId(user) + '_' + pid, fc = DB.cust.find(x => x.repId === effRepId(user) && x.productId === pid);
+        Store.putDoc('cust', { id: cid, repId: effRepId(user), productId: pid, qty: (fc?fc.qty:0) + qty, price }).then(() => {
+          return Store.putDoc('deals', { id: uid('d'), shopId: id, repId: effRepId(user), productId: pid, name: (prod?prod.name:'صنف') + ' (مرتجع)', qty: -qty, price, cost: prod?prod.cost:0, paid: -cash, note, ts: Date.now() });
+        }).then(() => { showToast('تم المرتجع ✓', 'ok'); render(); });
+      } else if (a === 'submit-settlement' && user && user.role === 'admin') {
+        const repId = form.querySelector('[name="repId"]').value, amt = parseNum(form.querySelector('[name="amount"]').value), note = (form.querySelector('[name="note"]').value || '').trim();
+        Store.putDoc('settlements', { id: uid('st'), repId, amount: r2(amt), note, ts: Date.now(), by: user.id }).then(() => { showToast('تم التوريد ✓', 'ok'); render(); });
+      } else if (a === 'create-shop' && user) {
+        const name = form.querySelector('[name="name"]').value.trim(), owner = form.querySelector('[name="owner"]').value.trim(), phone = form.querySelector('[name="phone"]').value.trim(), zone = (form.querySelector('[name="zone"]')?.value || 'زون ١').trim();
+        Store.putDoc('shops', { id: uid('s'), name, owner, phone, zone, lat: UI.gps.status==='ok'?UI.gps.lat:null, lng: UI.gps.status==='ok'?UI.gps.lng:null, by: user.id, lastVisitTs: Date.now() }).then(() => {
+          UI.showAddShop = false; showToast('تم حفظ المحل في ' + zone + ' ✓', 'ok'); render();
         });
-      } else if (act === 'submit-settlement' && user && user.role === 'admin') {
-        const repId = form.querySelector('[name="repId"]').value;
-        const amt = parseNum(form.querySelector('[name="amount"]').value);
-        const note = (form.querySelector('[name="note"]').value || '').trim();
-        if (!repId || !amt || amt <= 0) { showToast('اكتب مبلغ توريد صحيح', 'err'); return; }
-        Store.putDoc('settlements', {
-          id: uid('st'), repId, amount: r2(amt), note, ts: Date.now(), by: user.id
-        }).then(() => {
-          logAudit(user, 'توريد كاش', 'استلام ' + fmtMoney(amt) + ' من ' + (DB.users.find(u=>u.id===repId)?.name));
-          showToast('تم تسجيل استلام الكاش بنجاح ✓', 'ok'); render();
-        });
-      } else if (act === 'create-shop' && user) {
-        const name = form.querySelector('[name="name"]').value.trim();
-        const owner = form.querySelector('[name="owner"]').value.trim();
-        const phone = form.querySelector('[name="phone"]').value.trim();
-        const zone = (form.querySelector('[name="zone"]')?.value || 'زون ١').trim();
-        Store.putDoc('shops', {
-          id: uid('s'), name, owner, phone, zone,
-          lat: UI.gps.status === 'ok' ? UI.gps.lat : null,
-          lng: UI.gps.status === 'ok' ? UI.gps.lng : null,
-          by: user.id, lastVisitTs: Date.now()
-        }).then(() => {
-          UI.showAddShop = false;
-          showToast('تمت إضافة المحل في زون: ' + zone + ' ✓', 'ok'); render();
-        });
-      } else if (act === 'save-user-perms' && user && user.role === 'admin') {
-        const perms = Array.from(form.querySelectorAll('input[name="perm"]:checked')).map(cb => cb.value);
-        const u = DB.users.find(x => x.id === id);
-        if (u) {
-          Store.putDoc('users', Object.assign({}, u, { permissions: perms })).then(() => {
-            logAudit(user, 'تعديل صلاحيات', u.name);
-            UI.modal = null;
-            showToast('تم حفظ الصلاحيات بنجاح ✓', 'ok'); render();
-          });
-        }
-      } else if (act === 'submit-reset-pin' && user && user.role === 'admin') {
-        const pin = form.querySelector('[name="pin"]').value.trim();
-        const u = DB.users.find(x => x.id === id);
-        if (u && pin.length >= 4) {
-          Store.putDoc('users', Object.assign({}, u, { pin: hashPin(pin) })).then(() => {
-            logAudit(user, 'تغيير PIN', u.name);
-            UI.modal = null;
-            showToast('تم تغيير كلمة السر بنجاح ✓', 'ok'); render();
-          });
-        }
-      } else if (act === 'submit-admin-edit-deal' && user && user.role === 'admin') {
-        const paid = parseNum(form.querySelector('[name="paid"]').value);
-        const note = form.querySelector('[name="note"]').value.trim();
-        const d = DB.deals.find(x => x.id === id);
-        if (d) {
-          Store.putDoc('deals', Object.assign({}, d, { paid: r2(paid), note })).then(() => {
-            logAudit(user, 'تعديل فاتورة', d.id);
-            UI.modal = null;
-            showToast('تم تعديل الفاتورة بأثر رجعي ✓', 'ok'); render();
-          });
-        }
-      } else if (act === 'submit-add-rep' && user && user.role === 'admin') {
-        const name = form.querySelector('[name="name"]').value.trim();
-        const pin = form.querySelector('[name="pin"]').value.trim();
-        const rep = {
-          id: uid('u'), name, pin: hashPin(pin), role: 'rep',
-          permissions: defaultRepPerms(), skip: []
-        };
-        Store.putDoc('users', rep).then(() => {
-          UI.modal = null;
-          showToast('تمت إضافة المندوب ✓', 'ok'); render();
-        });
-      } else if (act === 'submit-custody-transfer' && user && user.role === 'admin') {
-        const repId = form.querySelector('[name="repId"]').value;
-        const productId = form.querySelector('[name="productId"]').value;
-        const qty = toInt(form.querySelector('[name="qty"]').value);
-        const price = parseNum(form.querySelector('[name="price"]').value) || (DB.products.find(p=>p.id===productId)?.price || 0);
-
-        const prod = DB.products.find(p=>p.id===productId);
+      } else if (a === 'save-user-perms' && user && user.role === 'admin') {
+        const perms = Array.from(form.querySelectorAll('input[name="perm"]:checked')).map(cb => cb.value), u = DB.users.find(x => x.id === id);
+        if (u) Store.putDoc('users', Object.assign({}, u, { permissions: perms })).then(() => { UI.modal = null; showToast('تم الحفظ ✓', 'ok'); render(); });
+      } else if (a === 'submit-reset-pin' && user && user.role === 'admin') {
+        const pin = form.querySelector('[name="pin"]').value.trim(), u = DB.users.find(x => x.id === id);
+        if (u && pin.length >= 4) Store.putDoc('users', Object.assign({}, u, { pin: hashPin(pin) })).then(() => { UI.modal = null; showToast('تم تغيير PIN ✓', 'ok'); render(); });
+      } else if (a === 'submit-admin-edit-deal' && user && user.role === 'admin') {
+        const paid = parseNum(form.querySelector('[name="paid"]').value), note = form.querySelector('[name="note"]').value.trim(), d = DB.deals.find(x => x.id === id);
+        if (d) Store.putDoc('deals', Object.assign({}, d, { paid: r2(paid), note })).then(() => { UI.modal = null; showToast('تم التعديل ✓', 'ok'); render(); });
+      } else if (a === 'submit-add-rep' && user && user.role === 'admin') {
+        const name = form.querySelector('[name="name"]').value.trim(), pin = form.querySelector('[name="pin"]').value.trim();
+        Store.putDoc('users', { id: uid('u'), name, pin: hashPin(pin), role: 'rep', permissions: defaultRepPerms(), skip: [] }).then(() => { UI.modal = null; showToast('تمت الإضافة ✓', 'ok'); render(); });
+      } else if (a === 'submit-custody-transfer' && user && user.role === 'admin') {
+        const repId = form.querySelector('[name="repId"]').value, productId = form.querySelector('[name="productId"]').value, qty = toInt(form.querySelector('[name="qty"]').value);
+        const price = parseNum(form.querySelector('[name="price"]').value) || (DB.products.find(p=>p.id===productId)?.price || 0), prod = DB.products.find(p=>p.id===productId);
         if (!prod || qty > prod.stock) { showToast('المخزن لا يكفي', 'err'); return; }
-
         Store.putDoc('products', Object.assign({}, prod, { stock: prod.stock - qty })).then(() => {
           const c = DB.cust.find(x => x.repId === repId && x.productId === productId);
           return Store.putDoc('cust', { id: repId + '_' + productId, repId, productId, qty: (c?c.qty:0) + qty, price });
-        }).then(() => {
-          showToast('تم تسليم العهدة ✓', 'ok'); render();
-        });
-      } else if (act === 'save-product' && user && user.role === 'admin') {
-        const name = form.querySelector('[name="name"]').value.trim();
-        const price = parseNum(form.querySelector('[name="price"]').value);
-        const stock = toInt(form.querySelector('[name="stock"]').value);
-        Store.putDoc('products', { id: uid('p'), name, price, stock, cost: 0, recipe: [] }).then(() => {
-          showToast('تمت إضافة الصنف ✓', 'ok'); render();
-        });
-      } else if (act === 'save-mat' && user && user.role === 'admin') {
-        const name = form.querySelector('[name="name"]').value.trim();
-        const unit = form.querySelector('[name="unit"]').value.trim();
-        const qty = toInt(form.querySelector('[name="qty"]').value);
-        const cost = parseNum(form.querySelector('[name="cost"]').value);
-        Store.putDoc('mats', { id: uid('m'), name, unit, qty, cost }).then(() => {
-          showToast('تمت إضافة الخامة ✓', 'ok'); render();
-        });
-      } else if (act === 'save-db-config') {
-        const url = (form.querySelector('[name="url"]').value || '').trim();
-        const key = (form.querySelector('[name="key"]').value || '').trim();
-        let nh = location.pathname;
-        if (url && key) nh += '?sb=' + encodeURIComponent(url) + '&sbkey=' + encodeURIComponent(key);
-        history.replaceState(null, '', nh);
-        Session.clear(); UI.modal = null; UI.tab = null;
-        Store.init().finally(() => render());
+        }).then(() => { showToast('تم التسليم ✓', 'ok'); render(); });
+      } else if (a === 'save-product' && user && user.role === 'admin') {
+        const name = form.querySelector('[name="name"]').value.trim(), price = parseNum(form.querySelector('[name="price"]').value), stock = toInt(form.querySelector('[name="stock"]').value);
+        Store.putDoc('products', { id: uid('p'), name, price, stock, cost: 0, recipe: [] }).then(() => { showToast('تمت الإضافة ✓', 'ok'); render(); });
+      } else if (a === 'save-mat' && user && user.role === 'admin') {
+        const name = form.querySelector('[name="name"]').value.trim(), unit = form.querySelector('[name="unit"]').value.trim(), qty = toInt(form.querySelector('[name="qty"]').value), cost = parseNum(form.querySelector('[name="cost"]').value);
+        Store.putDoc('mats', { id: uid('m'), name, unit, qty, cost }).then(() => { showToast('تمت الإضافة ✓', 'ok'); render(); });
       }
     });
 
-    /* === INITIAL BOOTSTRAP === */
+    /* === STARTUP === */
     Store.onChange(() => scheduleRemoteRender());
     render();
     Store.init().finally(() => render());
