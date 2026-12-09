@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>نظام إدارة التوزيع والمخزون ERP</title>
+  <title>نظام إدارة التوزيع والمخزون </title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <style>
@@ -171,17 +171,13 @@
     .toast-info { background: var(--primary); }
     .real-map-wrap { position: relative; width: 100%; height: 400px; min-height: 320px; border-radius: var(--radius); border: 2px solid var(--border); overflow: hidden; background: #e2e8f0; }
     #leaflet-map { width: 100%; height: 100%; }
-    .uber-hud { position: absolute; bottom: 10px; right: 10px; left: 10px; z-index: 450; pointer-events: none; display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
-    .uber-pill { pointer-events: auto; background: rgba(15,23,42,.88); color: #fff; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.28); }
     .pin-marker { display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); cursor: pointer; }
     .pin-head { position: relative; width: 28px; height: 28px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 2.5px solid #fff; box-shadow: 0 3px 8px rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; }
     .pin-dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; transform: rotate(45deg); }
-    .pin-step { position: absolute; top: -8px; right: -8px; transform: rotate(45deg); min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: #111827; color: #fff; border: 1.5px solid #fff; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
     .pin-label { margin-top: 3px; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.95); color: #0f172a; border: 1.5px solid #cbd5e1; font-size: 11px; font-weight: 800; white-space: nowrap; }
-    .zone-label-pill { padding: 2px 8px; border-radius: 999px; color: #fff; font-size: 11px; font-weight: 800; white-space: nowrap; border: 1.5px solid #fff; }
     .moto-wrap { display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -50%); pointer-events: none; }
     .moto-ring { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
-    .moto-rot { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; transition: transform .25s linear; }
+    .moto-rot { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; }
     .moto-badge { margin-top: 2px; padding: 1px 7px; border-radius: 999px; color: #fff; font-size: 10.5px; font-weight: 800; white-space: nowrap; border: 1.5px solid #fff; }
     .visit-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
     .loader-screen { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; }
@@ -193,10 +189,8 @@
     .small-note { font-size: 12.5px; color: var(--muted); }
     .modal-backdrop { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
     .modal-box { width: 100%; max-width: 460px; max-height: 90dvh; overflow-y: auto; background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); padding: 16px; box-shadow: 0 12px 32px rgba(0,0,0,.3); }
-    /* Checkpoint Permission Grid */
     .perm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
     .perm-item { display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer; }
-    /* Multi-Item Sale Cart Card */
     .sale-cart-item { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
     .receipt-box { background: var(--surface-2); border: 2px dashed var(--border); border-radius: 12px; padding: 12px; margin: 12px 0; }
   </style>
@@ -236,7 +230,6 @@
     function defaultRepPerms() {
       return ['sell', 'collect', 'return', 'visit', 'map', 'route', 'mysales', 'settle'];
     }
-
     function defaultCostItems() {
       return [{ id: 'ci_1', name: 'كرتون', price: '' }, { id: 'ci_2', name: 'عمالة وإيجار', price: '' }, { id: 'ci_3', name: 'خامات', price: '' }];
     }
@@ -278,7 +271,7 @@
     function ctEq(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
     function verifyPin(raw, stored) { const s = String(stored || ''); if (s.startsWith('sha256$')) { const p = s.split('$'); return p.length === 3 && ctEq(sha256Hex(p[1] + ':' + String(raw)), p[2]); } return ctEq(String(raw), s); }
 
-    /* === HELPERS & MATH === */
+    /* === NUMBER PARSING & FORMATTING === */
     function parseNum(v) {
       if (v === '' || v === null || v === undefined) return NaN;
       const s = String(v).trim().replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٫,]/g, '.');
@@ -298,26 +291,14 @@
     function safeTel(p) { return 'tel:' + String(p || '').replace(/[^0-9+\-\s()]/g, ''); }
     function safeUrl(u) { try { const x = new URL(String(u)); return x.protocol === 'https:' ? x.toString() : '#'; } catch (e) { return '#'; } }
     function fmtInt(n) { return nF0.format(toInt(n)); }
-    function fmtNum(n) { return nF2.format(r2(n)); }
-    function fmtCost(n) { return nF4.format(r4(n)); }
     function fmtMoney(n) { return nF2.format(r2(n)) + ' ج.م'; }
     function fmtTime(ts) { return tFmt.format(new Date(Number(ts) || Date.now())); }
     function fmtDT(ts) { return dtFmt.format(new Date(Number(ts) || Date.now())); }
     function uid(p) { return p + '_' + Date.now().toString(36) + '_' + randomSalt().slice(0, 8); }
     function todayKey() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-    function startToday() { const d = new Date(); d.setHours(0,0,0,0); return d.getTime(); }
-    function startMonth() { const d = new Date(); d.setDate(1); d.setHours(0,0,0,0); return d.getTime(); }
-    function isToday(ts) { return Number(ts) >= startToday(); }
-
-    function haversineKm(a1, g1, a2, g2) {
-      const R = 6371, rad = (x) => (x * Math.PI) / 180, dA = rad(a2 - a1), dG = rad(g2 - g1);
-      const a = Math.sin(dA/2)**2 + Math.cos(rad(a1))*Math.cos(rad(a2))*Math.sin(dG/2)**2;
-      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    }
-    function calcBearing(a1, g1, a2, g2) {
-      const rad = (x) => (x * Math.PI) / 180, deg = (x) => (x * 180) / Math.PI;
-      const y = Math.sin(rad(g2 - g1)) * Math.cos(rad(a2)), x = Math.cos(rad(a1)) * Math.sin(rad(a2)) - Math.sin(rad(a1)) * Math.cos(rad(a2)) * Math.cos(rad(g2 - g1));
-      return (deg(Math.atan2(y, x)) + 360) % 360;
+    function isToday(ts) {
+      const d = new Date(); d.setHours(0,0,0,0);
+      return Number(ts) >= d.getTime();
     }
 
     function calcCostPerCarton(settings) {
@@ -358,30 +339,11 @@
       return r2(s);
     }
 
-    function getShopProdNet(sid, pid) {
-      let s = 0;
-      for (const d of DB.deals) {
-        if (d.shopId === sid) {
-          if (Array.isArray(d.items)) {
-            for (const it of d.items) if (it.productId === pid) s += toInt(it.qty);
-          } else if (d.productId === pid) {
-            s += toInt(d.qty);
-          }
-        }
-      }
-      return s;
-    }
-
-    function getShopLastVisitTs(shop) {
+    function getVisitInfo(shop) {
       let mx = Number(shop.lastVisitTs) || 0;
       for (const d of DB.deals) if (d.shopId === shop.id && d.ts > mx) mx = d.ts;
-      return mx;
-    }
-
-    function getVisitInfo(shop) {
-      const ts = getShopLastVisitTs(shop);
-      if (!ts) return { color: '#dc2626', cls: 'badge-danger', label: 'ماتزارش لسه' };
-      const days = Math.floor((Date.now() - ts) / 86400000);
+      if (!mx) return { color: '#dc2626', cls: 'badge-danger', label: 'ماتزارش لسه' };
+      const days = Math.floor((Date.now() - mx) / 86400000);
       if (days <= 3) return { color: '#16a34a', cls: 'badge-success', label: days === 0 ? 'زيارة اليوم' : 'من ' + fmtInt(days) + ' ي' };
       if (days <= 7) return { color: '#d97706', cls: 'badge-warning', label: 'من ' + fmtInt(days) + ' أيام' };
       return { color: '#dc2626', cls: 'badge-danger', label: 'متأخر (' + fmtInt(days) + ' ي)' };
@@ -405,26 +367,21 @@
       if (z === 'ALL') return list;
       return list.filter((s) => zoneLbl(s) === z);
     }
-
     function userHasPerm(u, perm) {
       if (!u) return false;
       if (u.role === 'admin') return true;
       const perms = Array.isArray(u.permissions) ? u.permissions : defaultRepPerms();
       return perms.includes(perm);
     }
-
     function calcRepCashInHand(repId) {
       let collected = 0;
-      for (const d of DB.deals) {
-        if (d.repId === repId) {
-          collected += Number(d.paid) || 0;
-        }
-      }
+      for (const d of DB.deals) if (d.repId === repId) collected += Number(d.paid) || 0;
       let settled = 0;
-      for (const s of (DB.settlements || [])) {
-        if (s.repId === repId) settled += Number(s.amount) || 0;
-      }
+      for (const s of (DB.settlements || [])) if (s.repId === repId) settled += Number(s.amount) || 0;
       return r2(collected - settled);
+    }
+    function effRepId(user) {
+      return user.id;
     }
 
     function showToast(msg, type) {
@@ -433,7 +390,7 @@
       el.textContent = msg; w.appendChild(el); setTimeout(() => el.remove(), 3500);
     }
 
-    /* === DATA NORMALIZER === */
+    /* === DATA NORMALIZATION === */
     const DB = { users: [], shops: [], products: [], deals: [], mats: [], cust: [], settings: defaultSettings(), settlements: [], audit: [] };
     function optNum(v) { if (v === '' || v === null || v === undefined) return ''; const n = parseNum(v); return Number.isFinite(n) && n >= 0 ? n : ''; }
     function normalizeDoc(col, doc) {
@@ -478,13 +435,13 @@
       return doc;
     }
 
-    /* === DUAL STORAGE: SUPABASE / INDEXEDDB === */
+    /* === STORAGE: SAFE INITIALIZATION & SUPABASE / LOCAL RESTORATION === */
     function getUrlCfg() {
-      let sbUrl = (DEFAULT_SUPABASE_URL||'').trim().replace(/\/+$/,''), sbKey = (DEFAULT_SUPABASE_KEY||'').trim();
+      let sbUrl = (DEFAULT_SUPABASE_URL || '').trim().replace(/\/+$/, ''), sbKey = (DEFAULT_SUPABASE_KEY || '').trim();
       try {
         const p = new URLSearchParams(location.search);
-        const qs = (p.get('sb')||'').trim(), qk = (p.get('sbkey')||'').trim();
-        if (qs && /^https:\/\/[a-zA-Z0-9.-]+/.test(qs)) sbUrl = qs.replace(/\/+$/,'');
+        const qs = (p.get('sb') || '').trim(), qk = (p.get('sbkey') || '').trim();
+        if (qs && /^https:\/\/[a-zA-Z0-9.-]+/.test(qs)) sbUrl = qs.replace(/\/+$/, '');
         if (qk) sbKey = qk;
       } catch (e) {}
       return { sbUrl, sbKey };
@@ -502,38 +459,58 @@
 
       async init(){
         this.ready = false; this.loadedSet.clear(); this.storageError = '';
-        const cfg = getUrlCfg(); this.sbUrl = cfg.sbUrl; this.sbKey = cfg.sbKey;
-        this.mode = (this.sbUrl && this.sbKey) ? 'supabase' : 'local';
-        if (this.wsHb) { clearInterval(this.wsHb); this.wsHb = null; }
-        if (this.ws) { try{ this.ws.close(); }catch(e){} this.ws = null; }
-        if (this.mode === 'supabase') await this.initSupabase();
-        else await this.initIDB();
-        if (this.loadedSet.size === COLLECTIONS.length) this.ready = true;
+        try {
+          const cfg = getUrlCfg();
+          this.sbUrl = cfg.sbUrl; this.sbKey = cfg.sbKey;
+          this.mode = (this.sbUrl && this.sbKey) ? 'supabase' : 'local';
+
+          if (this.wsHb) { clearInterval(this.wsHb); this.wsHb = null; }
+          if (this.ws) { try{ this.ws.close(); }catch(e){} this.ws = null; }
+
+          if (this.mode === 'supabase') {
+            await this.initSupabase();
+          } else {
+            await this.initIDB();
+          }
+        } catch (err) {
+          console.error('Storage Init Exception:', err);
+          this.storageError = 'خطأ في فتح التخزين: ' + (err.message || '');
+        } finally {
+          this.ready = true;
+        }
       },
 
       async initSupabase(){
         try {
           for(const c of COLLECTIONS) DB[c] = (c === 'settings') ? defaultSettings() : [];
-          let offset = 0; const limit = 1000;
-          while(true){
-            const res = await fetch(this.sbUrl + '/rest/v1/app_docs?select=col,id,data&limit=' + limit + '&offset=' + offset, { headers: this.sbHeaders(), cache: 'no-store' });
-            if(!res.ok){ const txt = await res.text().catch(()=>''); throw new Error('HTTP ' + res.status + ' ' + txt.slice(0, 90)); }
-            const rows = await res.json();
-            for(const row of rows){
-              if(!COLLECTIONS.includes(row.col) || !row.data) continue;
-              const norm = normalizeDoc(row.col, row.data); if(!norm) continue;
-              if(row.col === 'settings') DB.settings = norm; else if(norm.id) DB[row.col].push(norm);
-            }
-            if(rows.length < limit) break;
-            offset += limit;
+          
+          // 8 seconds timeout controller to avoid infinite loading
+          const ctl = new AbortController();
+          const timer = setTimeout(() => ctl.abort(), 8000);
+
+          const res = await fetch(this.sbUrl + '/rest/v1/app_docs?select=col,id,data&limit=1500', {
+            headers: this.sbHeaders(), cache: 'no-store', signal: ctl.signal
+          });
+          clearTimeout(timer);
+
+          if (!res.ok) {
+            const txt = await res.text().catch(()=>'');
+            throw new Error('HTTP ' + res.status + ' ' + txt.slice(0, 90));
+          }
+          const rows = await res.json();
+          for(const row of rows){
+            if(!COLLECTIONS.includes(row.col) || !row.data) continue;
+            const norm = normalizeDoc(row.col, row.data); if(!norm) continue;
+            if(row.col === 'settings') DB.settings = norm; else if(norm.id) DB[row.col].push(norm);
           }
           DB.deals.sort((a,b)=>b.ts-a.ts);
           if (DB.settlements) DB.settlements.sort((a,b)=>b.ts-a.ts);
-          for(const c of COLLECTIONS) this.loadedSet.add(c);
           this.startSupabaseWS();
         } catch(err) {
-          this.storageError = 'فشل الاتصال بـ Supabase (' + (err.message||'') + '). شغال في الوضع المحلي حالياً.';
-          this.ready = true;
+          console.warn('Supabase fetch failed, falling back to local DB:', err);
+          this.storageError = 'فشل الاتصال بـ Supabase (' + (err.message||'') + '). تم التحويل للوضع المحلي مؤقتاً.';
+          this.mode = 'local';
+          await this.initIDB();
         }
       },
 
@@ -544,8 +521,7 @@
           ws.onopen = () => {
             const ref1 = String(this.wsRef++);
             ws.send(JSON.stringify({ topic:'realtime:public:app_docs', event:'phx_join', payload:{ config:{ broadcast:{ack:false,self:false}, presence:{key:''}, postgres_changes:[{event:'*',schema:'public',table:'app_docs'}] }, access_token:this.sbKey }, ref:ref1, join_ref:ref1 }));
-            ws.send(JSON.stringify({ topic:'realtime:public:app_docs', event:'access_token', payload:{ access_token:this.sbKey }, ref:String(this.wsRef++), join_ref:ref1 }));
-            if(this.wsHb) clearInterval(this.wsHb);
+            if (this.wsHb) clearInterval(this.wsHb);
             this.wsHb = setInterval(() => { if(ws.readyState===1) ws.send(JSON.stringify({topic:'phoenix',event:'heartbeat',payload:{},ref:String(this.wsRef++)})); }, 25000);
           };
           ws.onmessage = (ev) => {
@@ -565,48 +541,49 @@
               }
             }catch(e){}
           };
-          ws.onclose = () => { if(this.ws===ws && this.mode==='supabase') setTimeout(() => { if(this.mode==='supabase') this.startSupabaseWS(); }, 4000); };
         } catch(e){}
       },
 
       openIDB(){
-        return new Promise((res,rej)=>{
-          const r = indexedDB.open('dist_app_erp_v1', 1);
-          r.onupgradeneeded = (e) => { const db = e.target.result; for (const c of COLLECTIONS) if (!db.objectStoreNames.contains(c)) db.createObjectStore(c, { keyPath: 'id' }); };
-          r.onsuccess = (e) => res(e.target.result); r.onerror = () => rej(r.error);
+        return new Promise((res, rej) => {
+          const r = indexedDB.open('dist_app_erp_v2', 1);
+          r.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            for (const c of COLLECTIONS) {
+              if (!db.objectStoreNames.contains(c)) db.createObjectStore(c, { keyPath: 'id' });
+            }
+          };
+          r.onsuccess = (e) => res(e.target.result);
+          r.onerror = () => rej(r.error);
         });
       },
       readIDB(col){
-        return new Promise((res,rej)=>{
-          const r = this.idb.transaction(col,'readonly').objectStore(col).getAll();
-          r.onsuccess = () => res(r.result||[]); r.onerror = () => rej(r.error);
+        return new Promise((res) => {
+          if (!this.idb || !this.idb.objectStoreNames.contains(col)) return res([]);
+          try {
+            const req = this.idb.transaction(col, 'readonly').objectStore(col).getAll();
+            req.onsuccess = () => res(req.result || []);
+            req.onerror = () => res([]);
+          } catch(e) { res([]); }
         });
       },
       async initIDB(){
         try {
           this.idb = await this.openIDB();
-          await Promise.all(COLLECTIONS.map(async(col)=>{
+          for (const col of COLLECTIONS) {
             const rows = await this.readIDB(col);
-            if (col==='settings') DB.settings = normalizeDoc('settings', rows.find((r)=>r.id==='main')||defaultSettings());
-            else {
-              const arr = rows.map((r)=>normalizeDoc(col,r)).filter(Boolean);
-              if (col==='deals'||col==='audit'||col==='settlements') arr.sort((a,b)=>b.ts-a.ts);
+            if (col === 'settings') {
+              const s = rows.find((r) => r.id === 'main');
+              DB.settings = s ? normalizeDoc('settings', s) : defaultSettings();
+            } else {
+              const arr = rows.map((r) => normalizeDoc(col, r)).filter(Boolean);
+              if (col === 'deals' || col === 'audit' || col === 'settlements') arr.sort((a,b) => b.ts - a.ts);
               DB[col] = arr;
             }
-            this.loadedSet.add(col);
-          }));
-          if ('BroadcastChannel' in window) {
-            if (this.bc) this.bc.close();
-            this.bc = new BroadcastChannel('dist_app_erp_channel');
-            this.bc.onmessage = async(ev) => {
-              if (!ev.data || ev.data.type!=='sync') return; const col = ev.data.col; if (!COLLECTIONS.includes(col)) return;
-              const rows = await this.readIDB(col);
-              if (col==='settings') DB.settings = normalizeDoc('settings', rows.find((r)=>r.id==='main')||defaultSettings());
-              else { const arr = rows.map((r)=>normalizeDoc(col,r)).filter(Boolean); if (col==='deals'||col==='audit'||col==='settlements') arr.sort((a,b)=>b.ts-a.ts); DB[col] = arr; }
-              this.emitChange(true);
-            };
           }
-        } catch(err) { this.storageError = 'فشل فتح التخزين المحلي'; this.ready = true; }
+        } catch(err) {
+          console.warn('IDB failed:', err);
+        }
       },
 
       async putDoc(col, doc){
@@ -620,9 +597,11 @@
             });
             if (!r.ok) throw new Error('HTTP ' + r.status);
           } else {
-            const idbDoc = col==='settings' ? Object.assign({id:'main'},clean) : clean;
-            await new Promise((res,rej)=>{const tx=this.idb.transaction(col,'readwrite');tx.objectStore(col).put(idbDoc);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});
-            if (this.bc) this.bc.postMessage({type:'sync',col});
+            if (this.idb && this.idb.objectStoreNames.contains(col)) {
+              const idbDoc = col === 'settings' ? Object.assign({ id: 'main' }, clean) : clean;
+              const tx = this.idb.transaction(col, 'readwrite');
+              tx.objectStore(col).put(idbDoc);
+            }
           }
           if (col === 'settings') DB.settings = clean;
           else {
@@ -632,22 +611,27 @@
           }
           this.storageError = ''; return clean;
         } catch(err) {
-          this.storageError = 'فشل الحفظ: ' + (err.message||''); showToast(this.storageError, 'err'); throw err;
+          showToast('فشل الحفظ في السحابة: ' + (err.message||''), 'err');
+          throw err;
         }
       },
 
       async deleteDoc(col, id){
         try {
           if (this.mode === 'supabase') {
-            const r = await fetch(this.sbUrl + '/rest/v1/app_docs?col=eq.' + encodeURIComponent(col) + '&id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: this.sbHeaders() });
-            if (!r.ok) throw new Error('HTTP ' + r.status);
+            await fetch(this.sbUrl + '/rest/v1/app_docs?col=eq.' + encodeURIComponent(col) + '&id=eq.' + encodeURIComponent(id), {
+              method: 'DELETE', headers: this.sbHeaders()
+            });
           } else {
-            await new Promise((res,rej)=>{const tx=this.idb.transaction(col,'readwrite');tx.objectStore(col).delete(id);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});
-            if (this.bc) this.bc.postMessage({type:'sync',col});
+            if (this.idb && this.idb.objectStoreNames.contains(col)) {
+              const tx = this.idb.transaction(col, 'readwrite');
+              tx.objectStore(col).delete(id);
+            }
           }
-          DB[col] = DB[col].filter((x)=>x.id!==id); this.storageError = '';
+          DB[col] = DB[col].filter((x)=>x.id!==id);
         } catch(err) {
-          this.storageError = 'فشل الحذف: ' + (err.message||''); showToast(this.storageError, 'err'); throw err;
+          showToast('فشل الحذف: ' + (err.message||''), 'err');
+          throw err;
         }
       }
     };
@@ -668,9 +652,8 @@
     const UI = {
       tab: null, invSub: 'cartons', shopSearch: '', selectedShopId: null, shopAction: 'sale', showAddShop: false,
       newShopDraft: { name: '', owner: '', phone: '', zone: 'زون ١' }, gps: { status: 'idle', lat: null, lng: null, err: '' },
-      mapZone: 'ALL', mapShowRoute: true, routeStart: null, liveWatchId: null, roadRouteCache: null,
-      multiSaleCart: {}, // { [productId]: { qty: 1, price: 200 } }
-      salePaidAmount: '', saleNote: '',
+      mapZone: 'ALL', mapShowRoute: true, routeStart: null,
+      multiSaleCart: {}, salePaidAmount: '', saleNote: '',
       editUserId: null, modal: null
     };
 
@@ -688,7 +671,7 @@
     }
     setInterval(()=>{ if(pendingRemoteRender && !isUserEditing()){ pendingRemoteRender = false; render(); } }, 600);
 
-    /* === LEAFLET MAP ENGINE === */
+    /* === LEAFLET MAP === */
     let leafletMap = null, leafletOverlay = null;
     function destroyLeaflet() { if (leafletMap) { try { leafletMap.remove(); }catch(e){} leafletMap = null; leafletOverlay = null; } }
 
@@ -717,7 +700,7 @@
         if (user.role !== 'admin') return;
         const pLat = r4(ev.latlng.lat), pLng = r4(ev.latlng.lng);
         UI.gps = { status: 'ok', lat: pLat, lng: pLng, err: '' };
-        showToast('تم تحديد الموقع من الخريطة ✓ (' + pLat + ', ' + pLng + ')', 'ok');
+        showToast('تم تحديد الموقع من الخريطة ✓', 'ok');
         const box = document.getElementById('new-shop-gps-badge');
         if (box) box.innerHTML = '<span class="badge badge-success">تم التحديد من الخريطة ✓</span>';
       });
@@ -733,22 +716,12 @@
       const zones = activeShopZones();
       const visible = filterShopsForUser(user, DB.shops).filter((s)=>s.lat!=null && s.lng!=null);
 
-      // Route if any
-      const skip = new Set(user.skip || []);
-      const pool = visible.filter((s)=>!skip.has(s.id));
-      if (UI.mapShowRoute && pool.length && UI.routeStart) {
-        const pts = [[UI.routeStart.lat, UI.routeStart.lng]].concat(pool.map((s)=>[s.lat, s.lng]));
-        L.polyline(pts, { color: '#2563eb', weight: 4, dashArray: '6 6', opacity: 0.85 }).addTo(leafletOverlay);
-      }
-
-      // My Location Marker
       if (UI.routeStart) {
         L.marker([UI.routeStart.lat, UI.routeStart.lng], {
-          icon: L.divIcon({ className: '', html: `<div class="moto-wrap"><div class="moto-ring" style="background:rgba(37,99,235,.2);border:2px solid #2563eb;"><div class="moto-rot"><svg width="28" height="28" viewBox="0 0 36 36"><polygon points="18,1 12,9 24,9" fill="#fde047"/><rect x="14" y="10" width="8" height="16" rx="4" fill="#2563eb"/><circle cx="18" cy="17" r="4.5" fill="#111827"/></svg></div></div><span class="moto-badge">${user.role==='rep'?esc(user.name):'موقعي'}</span></div>`, iconSize:[0,0] })
+          icon: L.divIcon({ className: '', html: `<div class="moto-wrap"><div class="moto-ring"><div class="moto-rot"><svg width="28" height="28" viewBox="0 0 36 36"><polygon points="18,1 12,9 24,9" fill="#fde047"/><rect x="14" y="10" width="8" height="16" rx="4" fill="#2563eb"/><circle cx="18" cy="17" r="4.5" fill="#111827"/></svg></div></div><span class="moto-badge">${user.role==='rep'?esc(user.name):'موقعي'}</span></div>`, iconSize:[0,0] })
         }).addTo(leafletOverlay);
       }
 
-      // Shop Pins
       for (const s of visible) {
         const vi = getVisitInfo(s), zC = zoneColor(zoneLbl(s), zones);
         const mk = L.marker([s.lat, s.lng], {
@@ -761,14 +734,14 @@
       }
     }
 
-    /* === RENDER APP SHELL & ROUTER === */
+    /* === RENDER ROUTER === */
     function render() {
       if (isRendering) return; isRendering = true;
       const app = document.getElementById('app');
       try {
         if (UI.tab !== 'map') destroyLeaflet();
         if (!Store.ready) {
-          app.innerHTML = `<div class="loader-screen"><div class="spinner"></div><div style="font-weight:700;">جاري تشغيل النظام...</div></div>`;
+          app.innerHTML = `<div class="loader-screen"><div class="spinner"></div><div style="font-weight:700;">جاري فتح النظام...</div></div>`;
           return;
         }
         if (DB.users.length === 0) {
@@ -789,8 +762,8 @@
 
     function renderSetupMasterAdmin() {
       return `<div class="auth-wrap"><div class="card">
-        <h2 style="margin:0 0 6px;">👑 إنشاء حساب المدير العام (ERP Super Admin)</h2>
-        <p class="small-note" style="margin:0 0 16px;">الحساب ده له صلاحية كاملة على كل شيء: تعديل الفواتير، أسعار، أرصدة، وتحديد صلاحيات كل يوزر.</p>
+        <h2 style="margin:0 0 6px;">👑 إنشاء حساب المدير العام (Super Admin)</h2>
+        <p class="small-note" style="margin:0 0 16px;">النظام فارغ حالياً. قم بإنشاء الحساب الرئيسي للتحكم في كل الصلاحيات.</p>
         <form data-action="setup-admin">
           <div class="field"><label>اسم المدير</label><input type="text" name="name" placeholder="مثال: أحمد" required /></div>
           <div class="field"><label>الرقم السري (PIN)</label><input type="password" name="pin" minlength="4" inputmode="numeric" placeholder="••••" required /></div>
@@ -810,7 +783,7 @@
         </form>
         <div class="divider"></div>
         <div class="row" style="justify-content:space-between;">
-          <span class="badge ${Store.mode==='supabase'?'badge-success':'badge-warning'}">${Store.mode==='supabase'?'🟢 Supabase':'🟡 وضع محلي'}</span>
+          <span class="badge ${Store.mode==='supabase'?'badge-success':'badge-warning'}">${Store.mode==='supabase'?'🟢 Supabase سحابي':'🟡 وضع محلي'}</span>
           <button type="button" class="btn-ghost btn-sm" data-action="open-db-config">إعداد السحابة</button>
         </div>
       </div></div>`;
@@ -826,7 +799,6 @@
         { id: 'map', ico: '🗺️', lbl: 'الخريطة', req: 'map' },
         { id: 'custody', ico: '🚚', lbl: 'العهدة', req: 'custody' },
         { id: 'inventory', ico: '📦', lbl: 'المخزون', req: 'inventory' },
-        { id: 'reports', ico: '📈', lbl: 'التقارير', req: 'reports' },
         { id: 'settings', ico: '⚙️', lbl: 'إعدادات', adminOnly: true }
       ];
 
@@ -849,7 +821,6 @@
       else if (UI.tab === 'map') content = renderMap(user);
       else if (UI.tab === 'custody') content = renderCustody(user);
       else if (UI.tab === 'inventory' && (isA || userHasPerm(user,'inventory'))) content = renderInventory(user);
-      else if (UI.tab === 'reports' && (isA || userHasPerm(user,'reports'))) content = renderReports(user);
       else if (UI.tab === 'settings' && isA) content = renderSettings(user);
 
       return `
@@ -866,38 +837,43 @@
             ${visibleTabs.map(t => `<button type="button" class="nav-item ${UI.tab===t.id?'active':''}" data-action="switch-tab" data-tab="${t.id}"><span class="nav-ico">${t.ico}</span><span>${t.lbl}</span></button>`).join('')}
           </nav>
         </div>
-        <main class="main-wrap">${content}</main>
+        <main class="main-wrap">
+          ${Store.storageError ? `<div class="alert-banner alert-warning">⚠️ ${esc(Store.storageError)}</div>` : ''}
+          ${content}
+        </main>
       `;
     }
 
-    /* === 1) HOME VIEW === */
+    /* === HOME VIEW === */
     function renderHome(user) {
       const isA = user.role === 'admin';
       const deals = isA ? DB.deals : DB.deals.filter(d => d.repId === user.id);
       const todayDeals = deals.filter(d => isToday(d.ts));
-      const fin = calcSummary(todayDeals, DB.settings);
+      let tSales = 0, tPaid = 0, tQty = 0;
+      for (const d of todayDeals) {
+        const c = calcDeal(d, DB.settings);
+        tSales += c.total; tPaid += c.paid; tQty += c.totalQty;
+      }
       let totalDebt = 0;
       for (const s of DB.shops) totalDebt += getShopDebt(s.id);
-
       const cashInHand = !isA ? calcRepCashInHand(user.id) : 0;
 
       return `
         <div class="stats-grid">
-          <div class="stat-box"><div class="stat-label">${isA?'مبيعات اليوم':'مبيعاتي اليوم'}</div><div class="stat-val text-primary">${esc(fmtMoney(fin.totalSales))}</div></div>
-          <div class="stat-box"><div class="stat-label">كراتين اليوم</div><div class="stat-val">${esc(fmtInt(fin.totalNetQty))} ك</div></div>
-          <div class="stat-box"><div class="stat-label">${isA?'المحصّل اليوم':'محصّل معايا اليوم'}</div><div class="stat-val text-success">${esc(fmtMoney(fin.totalPaid))}</div></div>
+          <div class="stat-box"><div class="stat-label">${isA?'مبيعات اليوم':'مبيعاتي اليوم'}</div><div class="stat-val text-primary">${esc(fmtMoney(tSales))}</div></div>
+          <div class="stat-box"><div class="stat-label">كراتين اليوم</div><div class="stat-val">${esc(fmtInt(tQty))} ك</div></div>
+          <div class="stat-box"><div class="stat-label">${isA?'المحصل اليوم':'محصل معايا اليوم'}</div><div class="stat-val text-success">${esc(fmtMoney(tPaid))}</div></div>
           ${isA ? `
-            <div class="stat-box"><div class="stat-label">المتبقي الصافي اليوم</div><div class="stat-val ${fin.remaining>=0?'text-success':'text-danger'}">${esc(fmtMoney(fin.remaining))}</div></div>
+            <div class="stat-box"><div class="stat-label">إجمالي الأجل للمحلات</div><div class="stat-val text-danger">${esc(fmtMoney(totalDebt))}</div></div>
           ` : `
-            <div class="stat-box"><div class="stat-label">الكاش اللي في ذمتي الآن</div><div class="stat-val ${cashInHand>0?'text-danger':'text-success'}">${esc(fmtMoney(cashInHand))}</div></div>
+            <div class="stat-box"><div class="stat-label">الكاش في ذمتي الآن</div><div class="stat-val ${cashInHand>0?'text-danger':'text-success'}">${esc(fmtMoney(cashInHand))}</div></div>
           `}
         </div>
 
         ${isA ? `
-          <div class="card"><div class="row" style="justify-content:space-between;"><span style="font-weight:700;">إجمالي الأجل عند المحلات</span><strong style="font-size:20px;" class="${totalDebt>0?'text-danger':'text-success'}">${esc(fmtMoney(totalDebt))}</strong></div></div>
           <div class="card">
-            <h3 class="card-title">🛵 ملخص ذمة وتحصيل الطيارين الآن</h3>
-            <div class="table-wrap"><table><thead><tr><th>المندوب</th><th>الكاش في ذمته</th><th>إجراء سريع</th></tr></thead><tbody>
+            <h3 class="card-title">🛵 تسليمات كاش الطيارين اليومية</h3>
+            <div class="table-wrap"><table><thead><tr><th>المندوب</th><th>الكاش في ذمته</th><th>إجراء</th></tr></thead><tbody>
               ${DB.users.filter(u=>u.role==='rep').map(r=>{
                 const c = calcRepCashInHand(r.id);
                 return `<tr><td><strong>${esc(r.name)}</strong></td><td class="${c>0?'text-danger':'text-success'}"><strong>${esc(fmtMoney(c))}</strong></td><td><button type="button" class="btn-primary-soft btn-sm" data-action="quick-settle-rep" data-id="${esc(r.id)}" data-amt="${c}">تسليم كاش</button></td></tr>`;
@@ -907,8 +883,8 @@
         ` : ''}
 
         <div class="card">
-          <h3 class="card-title">📋 آخر الفواتير والعمليات اليوم (${esc(fmtInt(todayDeals.length))})</h3>
-          ${!todayDeals.length ? `<div class="small-note">مفيش عمليات اتسجلت النهارده لسه.</div>` : `
+          <h3 class="card-title">📋 آخر الفواتير اليوم (${esc(fmtInt(todayDeals.length))})</h3>
+          ${!todayDeals.length ? `<div class="small-note">مفيش عمليات مسجلة اليوم.</div>` : `
             <div class="table-wrap"><table><thead><tr><th>الوقت</th><th>المحل</th><th>البيان</th><th>الإجمالي</th><th>المدفوع</th></tr></thead><tbody>
               ${todayDeals.slice(0, 10).map(d => {
                 const sh = DB.shops.find(s => s.id === d.shopId);
@@ -921,21 +897,21 @@
       `;
     }
 
-    /* === 2) SETTLEMENTS SCREEN (شاشة تسليم وتوريد الكاش) === */
+    /* === SETTLEMENTS (تسليمات الكاش) === */
     function renderSettlements(user) {
       const isA = user.role === 'admin';
       const reps = DB.users.filter(u => u.role === 'rep');
-      const hist = (DB.settlements || []).slice(0, 25);
+      const hist = (DB.settlements || []).slice(0, 20);
 
       return `
         <div class="card">
-          <h3 class="card-title"><span>💰 تسليم وتوريد كاش الطيارين</span></h3>
-          <p class="small-note" style="margin:0 0 12px;">تسوية عهدة الفلوس مع الطيارين في نهاية اليوم أو أثناء الوردية (تسليم جزئي أو كامل).</p>
+          <h3 class="card-title">💰 تسليم وتوريد كاش الطيارين</h3>
+          <p class="small-note" style="margin:0 0 12px;">تسوية عهدة الفلوس مع الطيارين وتوريدها للخزينة (تسليم كامل أو جزئي).</p>
           ${isA ? `
             <form data-action="submit-settlement" class="card-soft">
               <div class="field">
-                <label>اختار المندوب / الطيار</label>
-                <select name="repId" id="settle-rep-sel" data-action="settle-rep-change">
+                <label>المندوب / الطيار</label>
+                <select name="repId" id="settle-rep-sel" data-action="settle-rep-change" required>
                   <option value="">— اختر المندوب —</option>
                   ${reps.map(r => `<option value="${esc(r.id)}">${esc(r.name)} (في ذمته: ${fmtMoney(calcRepCashInHand(r.id))})</option>`).join('')}
                 </select>
@@ -943,32 +919,31 @@
               <div id="settle-details-box" style="margin-bottom:10px;"></div>
               <div class="row">
                 <div class="field flex-1">
-                  <label>المبلغ المستلم فعلياً (ج.م)</label>
+                  <label>المبلغ المسلّم فعلياً (ج.م)</label>
                   <input type="number" step="0.01" min="0.01" inputmode="decimal" name="amount" id="settle-amt-inp" placeholder="0.00" required />
                 </div>
                 <button type="button" class="btn-success-soft btn-sm" style="margin-top:20px;" data-action="settle-full-amt">توريد كامل المبلغ</button>
               </div>
               <div class="field">
-                <label>ملاحظة التوريد</label>
-                <input type="text" name="note" placeholder="مثلاً: تسليم كاش وردية صباحية..." />
+                <label>ملاحظة</label>
+                <input type="text" name="note" placeholder="مثلاً: تسليم كاش نهاية الوردية..." />
               </div>
               <button type="submit" class="btn-primary btn-block">💵 تأكيد استلام المبلغ</button>
             </form>
           ` : `
             <div class="card-soft">
               <div class="row" style="justify-content:space-between;">
-                <span>الكاش اللي في ذمتك حالياً:</span>
+                <span>الكاش الموجود في ذمتك الآن:</span>
                 <strong style="font-size:22px;" class="text-danger">${esc(fmtMoney(calcRepCashInHand(user.id)))}</strong>
               </div>
-              <div class="small-note" style="margin-top:6px;">قم بتسليم المبلغ للمدير العام ليقوم بتسجيل الاستلام فوراً.</div>
             </div>
           `}
         </div>
 
         <div class="card">
-          <h3 class="card-title">📜 سجل التوريدات المستلمة مؤخراً</h3>
-          ${!hist.length ? `<div class="small-note">مفيش توريدات مسجلة لسه.</div>` : `
-            <div class="table-wrap"><table><thead><tr><th>التاريخ/الوقت</th><th>المندوب</th><th>المبلغ المستلم</th><th>ملاحظة</th>${isA?'<th>حذف</th>':''}</tr></thead><tbody>
+          <h3 class="card-title">📜 سجل التوريدات المستلمة</h3>
+          ${!hist.length ? `<div class="small-note">لا توجد توريدات مسجلة.</div>` : `
+            <div class="table-wrap"><table><thead><tr><th>الوقت</th><th>المندوب</th><th>المبلغ</th><th>ملاحظة</th>${isA?'<th>حذف</th>':''}</tr></thead><tbody>
               ${hist.map(s => {
                 const r = DB.users.find(u => u.id === s.repId);
                 return `<tr><td>${esc(fmtDT(s.ts))}</td><td><strong>${esc(r?r.name:'محذوف')}</strong></td><td class="text-success"><strong>${esc(fmtMoney(s.amount))}</strong></td><td class="small-note">${esc(s.note||'—')}</td>${isA?`<td><button type="button" class="btn-danger-soft btn-sm" data-action="delete-settlement" data-id="${esc(s.id)}">✕</button></td>`:''}</tr>`;
@@ -979,13 +954,11 @@
       `;
     }
 
-    /* === 3) MULTI-ITEM SALES SCREEN (فاتورة البيع السريعة المتعددة) === */
+    /* === MULTI-ITEM SALE FORM (ريسيت وفاتورة سريعة) === */
     function renderMultiItemSaleForm(user, shop) {
-      const isA = user.role === 'admin';
       const repId = effRepId(user);
       const custItems = DB.cust.filter(c => c.repId === repId && c.qty > 0);
 
-      // Calculate totals from UI.multiSaleCart
       let invoiceSubtotal = 0;
       let totalPieces = 0;
       const cartItemsList = [];
@@ -1008,8 +981,8 @@
 
       return `
         <div class="card">
-          <h3 class="card-title">🛒 فاتورة بيع جديدة متعددة الأصناف</h3>
-          <p class="small-note" style="margin-top:0;">حدد كمية كل صنف من اللي معاك واضغط حفظ لإنشاء فاتورة فورية مجمعة.</p>
+          <h3 class="card-title">🛒 فاتورة بيع جديدة</h3>
+          <p class="small-note" style="margin-top:0;">حدد كمية كل صنف من اللي معاك لتجهيز الفاتورة دفعة واحدة.</p>
 
           ${!custItems.length ? `<div class="alert-banner alert-warning">مفيش بضاعة في العهدة حالياً.</div>` : `
             <div style="margin-bottom:12px;">
@@ -1032,13 +1005,12 @@
               }).join('')}
             </div>
 
-            <!-- Receipt Box -->
             <div class="receipt-box" id="sale-receipt-box">
               <h4 style="margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;">
                 <span>🧾 ريسيت الفاتورة</span>
                 <span>${esc(fmtInt(totalPieces))} كرتونة/قطعة</span>
               </h4>
-              ${!cartItemsList.length ? `<div class="small-note" style="text-align:center;">اختر صنفاً أو أكثر من القائمة فوق للبدء.</div>` : `
+              ${!cartItemsList.length ? `<div class="small-note" style="text-align:center;">اختر كمية صنف أو أكثر للبدء.</div>` : `
                 <div style="margin-bottom:8px;">
                   ${cartItemsList.map(it => `
                     <div class="row" style="justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);">
@@ -1068,7 +1040,7 @@
               </div>
               <div class="field">
                 <label>ملاحظة على الفاتورة (اختياري)</label>
-                <input type="text" name="note" id="sale-note-inp" value="${esc(UI.saleNote)}" placeholder="اكتب أي ملاحظة..." />
+                <input type="text" name="note" id="sale-note-inp" value="${esc(UI.saleNote)}" placeholder="اكتب ملاحظة إن وجدت..." />
               </div>
               <button type="submit" class="btn-primary btn-block" ${!cartItemsList.length?'disabled':''}>🧾 حفظ الفاتورة وتأكيد البيع</button>
             </form>
@@ -1077,10 +1049,10 @@
       `;
     }
 
-    /* === 4) SHOPS & SHOP DETAILS === */
+    /* === SHOPS VIEW === */
     function renderShops(user) {
       if (user.role === 'rep' && !getRepTodayZone(user)) {
-        return `<div class="card" style="text-align:center;padding:24px 14px;"><div style="font-size:36px;margin-bottom:8px;">⏳</div><h3>لم يتم تسجيل حضورك أو تحديد الزون بعد</h3><p class="small-note">تواصل مع الإدارة لتسجيل حضورك على السيستم.</p></div>`;
+        return `<div class="card" style="text-align:center;padding:24px 14px;"><div style="font-size:36px;margin-bottom:8px;">⏳</div><h3>لم يتم تسجيل حضورك أو تحديد الزون بعد</h3><p class="small-note">تواصل مع الإدارة لتسجيل الحضور وتحديد الزون.</p></div>`;
       }
       if (UI.selectedShopId) {
         const sh = DB.shops.find(s => s.id === UI.selectedShopId);
@@ -1101,7 +1073,7 @@
           ${UI.showAddShop ? renderAddShopForm(user) : ''}
         </div>
         <div id="shops-list-slot">
-          ${!shops.length ? `<div class="card" style="text-align:center;"><div class="small-note">مفيش محلات مسجلة في هذا النطاق.</div></div>` : shops.map(s => {
+          ${!shops.length ? `<div class="card" style="text-align:center;"><div class="small-note">لا توجد محلات مسجلة.</div></div>` : shops.map(s => {
             const debt = getShopDebt(s.id), vi = getVisitInfo(s), zl = zoneLbl(s), zc = zoneColor(zl, az);
             return `
               <div class="card shop-card" style="border-right:4px solid ${vi.color};" data-action="open-shop" data-id="${esc(s.id)}">
@@ -1209,7 +1181,7 @@
           <div class="card">
             <h3 class="card-title">📍 تسجيل زيارة (بدون بيع)</h3>
             <form data-action="submit-visit" data-id="${esc(shop.id)}">
-              <div class="field"><label>ملاحظة الزيارة (مثلاً: مقفول، عنده بضاعة كافية...)</label><input type="text" name="note" placeholder="اكتب سبب الزيارة..." required /></div>
+              <div class="field"><label>ملاحظة الزيارة</label><input type="text" name="note" placeholder="مثلاً: مقفول، عنده بضاعة كافية..." required /></div>
               <button type="submit" class="btn-success btn-block">✅ تسجيل الزيارة</button>
             </form>
           </div>
@@ -1257,7 +1229,7 @@
       `;
     }
 
-    /* === 5) REPS & CHECKPOINT PERMISSIONS === */
+    /* === REPS & PERMISSIONS === */
     function renderRepsAttendance(user) {
       const reps = DB.users.filter(u => u.role === 'rep');
       const zones = allZones();
@@ -1268,10 +1240,10 @@
             <h3 style="margin:0;">🛵 إدارة المناديب والصلاحيات</h3>
             <button type="button" class="btn-primary btn-sm" data-action="open-add-rep-modal">+ إضافة يوزر / طيار</button>
           </div>
-          <p class="small-note" style="margin:0 0 12px;">حدد صلاحيات كل يوزر بنظام الشيك بوكس (اتشيك بوينت)، وسجل حضوره وزون اليوم.</p>
+          <p class="small-note" style="margin:0 0 12px;">حدد صلاحيات كل يوزر بنظام الشيك بوكس وسجل حضوره وزون اليوم.</p>
         </div>
 
-        ${!reps.length ? `<div class="card" style="text-align:center;"><div class="small-note">مفيش مناديب مسجلين لسه. ضيف أول مندوب.</div></div>` : reps.map(r => {
+        ${!reps.length ? `<div class="card" style="text-align:center;"><div class="small-note">لا يوجد مناديب مسجلين.</div></div>` : reps.map(r => {
           const pres = isRepPresentToday(r);
           const tz = pres ? (r.todayZone || '') : '';
           const cInHand = calcRepCashInHand(r.id);
@@ -1304,12 +1276,12 @@
       `;
     }
 
-    /* === 6) MAP VIEW === */
+    /* === MAP VIEW === */
     function renderMap(user) {
       return `
         <div class="card">
           <div class="row" style="justify-content:space-between;margin-bottom:8px;">
-            <h3 style="margin:0;">🗺️ خريطة المحلات الذكية</h3>
+            <h3 style="margin:0;">🗺️ خريطة المحلات</h3>
             <button type="button" class="btn-outline btn-sm" data-action="locate-my-pos">📍 موقعي</button>
           </div>
           <div class="real-map-wrap">
@@ -1320,7 +1292,7 @@
       `;
     }
 
-    /* === 7) CUSTODY VIEW === */
+    /* === CUSTODY VIEW === */
     function renderCustody(user) {
       const isA = user.role === 'admin';
       const reps = DB.users.filter(u => u.role === 'rep');
@@ -1363,7 +1335,7 @@
       `;
     }
 
-    /* === 8) INVENTORY & SETTINGS VIEW === */
+    /* === INVENTORY VIEW === */
     function renderInventory(user) {
       const sub = UI.invSub || 'cartons';
       return `
@@ -1413,7 +1385,7 @@
             </form>
             ${DB.mats.map(m => `
               <div class="card-soft row" style="justify-content:space-between;">
-                <div><strong>${esc(m.name)}</strong><div class="small-note">الرصيد: ${fmtInt(m.qty)} ${esc(m.unit)} | تكلفة: ${fmtCost(m.cost)}</div></div>
+                <div><strong>${esc(m.name)}</strong><div class="small-note">الرصيد: ${fmtInt(m.qty)} ${esc(m.unit)}</div></div>
                 <button type="button" class="btn-danger-soft btn-sm" data-action="delete-mat" data-id="${esc(m.id)}">حذف</button>
               </div>
             `).join('')}
@@ -1435,28 +1407,7 @@
       `;
     }
 
-    /* === 9) REPORTS VIEW === */
-    function renderReports(user) {
-      const deals = DB.deals;
-      const fin = calcSummary(deals, DB.settings);
-
-      return `
-        <div class="card">
-          <div class="row" style="justify-content:space-between;margin-bottom:8px;">
-            <h3 style="margin:0;">📈 التقارير المالية المجمعة</h3>
-            <button type="button" class="btn-success btn-sm" data-action="export-csv">📥 تصدير CSV</button>
-          </div>
-          <div class="stats-grid">
-            <div class="stat-box"><div class="stat-label">إجمالي المبيعات</div><div class="stat-val text-primary">${esc(fmtMoney(fin.totalSales))}</div></div>
-            <div class="stat-box"><div class="stat-label">الكراتين المباعة</div><div class="stat-val">${esc(fmtInt(fin.totalNetQty))} ك</div></div>
-            <div class="stat-box"><div class="stat-label">المحصل الفعلي</div><div class="stat-val text-success">${esc(fmtMoney(fin.totalPaid))}</div></div>
-            <div class="stat-box"><div class="stat-label">الأجل الكلي للمحلات</div><div class="stat-val text-danger">${esc(fmtMoney(fin.totalDebt))}</div></div>
-          </div>
-        </div>
-      `;
-    }
-
-    /* === 10) SETTINGS & AUDIT LOG === */
+    /* === SETTINGS VIEW === */
     function renderSettings(user) {
       let shareUrl = '';
       if (Store.mode === 'supabase') {
@@ -1471,7 +1422,6 @@
           ${shareUrl ? `<div class="field"><label>رابط الدخول للمناديب</label><input type="text" readonly value="${esc(shareUrl)}" id="share-box" /></div><button type="button" class="btn-primary btn-block" data-action="copy-share-url">📋 نسخ الرابط للمناديب</button>` : ''}
           <div class="row" style="margin-top:10px;">
             <button type="button" class="btn-outline flex-1" data-action="open-db-config">ربط Supabase</button>
-            <button type="button" class="btn-outline flex-1" data-action="export-backup-json">💾 نسخة احتياطية</button>
           </div>
         </div>
         <div class="card">
@@ -1485,7 +1435,7 @@
       `;
     }
 
-    /* === MODALS (Checkpoints, PINs, etc.) === */
+    /* === MODALS === */
     function renderModal() {
       const root = document.getElementById('modal-root'); if (!root) return;
       if (UI.modal === 'editPerms' && UI.editUserId) {
@@ -1495,7 +1445,7 @@
         root.innerHTML = `
           <div class="modal-backdrop"><div class="modal-box">
             <h3 style="margin:0 0 6px;">🔑 تحديد صلاحيات: ${esc(u.name)}</h3>
-            <p class="small-note" style="margin:0 0 12px;">اختر من الشيك بوكس ما يحق لهذا المندوب رؤيته واستخدامه.</p>
+            <p class="small-note" style="margin:0 0 12px;">اختر من الشيك بوكس ما يحق لهذا المندوب استخدامه.</p>
             <form data-action="save-user-perms" data-id="${esc(u.id)}">
               <div class="perm-grid">
                 ${ALL_PERMISSIONS.map(p => `
@@ -1518,7 +1468,7 @@
           <div class="modal-backdrop"><div class="modal-box">
             <h3 style="margin:0 0 6px;">🔒 تغيير PIN لـ: ${esc(u?u.name:'')}</h3>
             <form data-action="submit-reset-pin" data-id="${esc(u?u.id:'')}">
-              <div class="field"><label>اكتب الرقم السري الجديد</label><input type="password" name="pin" minlength="4" inputmode="numeric" placeholder="••••" required /></div>
+              <div class="field"><label>الرقم السري الجديد</label><input type="password" name="pin" minlength="4" inputmode="numeric" placeholder="••••" required /></div>
               <div class="row">
                 <button type="submit" class="btn-primary flex-1">حفظ الـ PIN فوراً</button>
                 <button type="button" class="btn-outline flex-1" data-action="close-modal">إلغاء</button>
@@ -1559,7 +1509,7 @@
       }
     }
 
-    /* === EVENT LISTENERS (Optimized, No lag, Multi-Item Cart) === */
+    /* === INTERACTION LISTENERS === */
     document.addEventListener('input', (e) => {
       lastInputTs = Date.now();
       const t = e.target;
@@ -1606,7 +1556,7 @@
       const rem = r2(total - paid);
       box.innerHTML = `
         <h4 style="margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;"><span>🧾 ريسيت الفاتورة</span><span>${fmtInt(pcs)} كرتونة</span></h4>
-        ${!lines.length ? `<div class="small-note" style="text-align:center;">اختر صنفاً أو أكثر للبدء.</div>` : `
+        ${!lines.length ? `<div class="small-note" style="text-align:center;">اختر كمية صنف أو أكثر للبدء.</div>` : `
           <div style="margin-bottom:8px;">${lines.join('')}</div>
           <div class="row" style="justify-content:space-between;font-size:16px;"><span>إجمالي الفاتورة:</span><strong class="text-primary" style="font-size:20px;">${fmtMoney(total)}</strong></div>
           <div class="row" style="justify-content:space-between;margin-top:4px;"><span>المتبقي آجل:</span><strong class="${rem>0?'text-danger':'text-success'}" style="font-size:18px;">${fmtMoney(rem)}</strong></div>
@@ -1695,7 +1645,7 @@
       } else if (act === 'delete-settlement' && user && user.role === 'admin') {
         Store.deleteDoc('settlements', id).then(() => { showToast('تم الحذف', 'ok'); render(); });
       } else if (act === 'admin-delete-deal' && user && user.role === 'admin') {
-        Store.deleteDoc('deals', id).then(() => { showToast('تم حذف العملية وتعديل الحسابات فوراً ✓', 'ok'); render(); });
+        Store.deleteDoc('deals', id).then(() => { showToast('تم حذف العملية ✓', 'ok'); render(); });
       } else if (act === 'admin-edit-debt' && user && user.role === 'admin') {
         const curD = getShopDebt(id);
         const next = prompt('اكتب رصيد الأجل الجديد للمحل:', curD);
@@ -1704,7 +1654,7 @@
           if (diff !== 0) {
             Store.putDoc('deals', {
               id: uid('d'), shopId: id, repId: user.id, name: 'تسوية أجل إدارية',
-              qty: 0, cost: 0, price: 0, paid: -diff, ts: Date.now(), note: 'تعديل يدوي من الإدارة'
+              qty: 0, cost: 0, price: 0, paid: -diff, ts: Date.now(), note: 'تعديل يدوي'
             }).then(() => { showToast('تم تعديل أجل المحل ✓', 'ok'); render(); });
           }
         }
@@ -1753,7 +1703,7 @@
         const repId = t.value;
         if (!repId) { box.innerHTML = ''; return; }
         const c = calcRepCashInHand(repId);
-        box.innerHTML = `<div class="card" style="padding:10px;margin-bottom:0;"><div class="row" style="justify-content:space-between;"><span>الكاش الموجود في ذمته الآن:</span><strong class="${c>0?'text-danger':'text-success'}" style="font-size:18px;">${fmtMoney(c)}</strong></div></div>`;
+        box.innerHTML = `<div class="card" style="padding:10px;margin-bottom:0;"><div class="row" style="justify-content:space-between;"><span>الكاش في ذمته الآن:</span><strong class="${c>0?'text-danger':'text-success'}" style="font-size:18px;">${fmtMoney(c)}</strong></div></div>`;
         const inp = document.getElementById('settle-amt-inp');
         if (inp && c > 0) inp.value = c;
       }
@@ -1792,7 +1742,6 @@
         showToast('أهلاً بك يا ' + found.name, 'ok');
         render();
       } else if (act === 'submit-multi-sale' && user) {
-        // Build items array from UI.multiSaleCart
         const items = [];
         for (const [pId, it] of Object.entries(UI.multiSaleCart)) {
           const q = toInt(it.qty);
@@ -1808,7 +1757,6 @@
         const paid = Math.max(0, parseNum(document.getElementById('sale-paid-inp')?.value) || 0);
         const note = (document.getElementById('sale-note-inp')?.value || '').trim();
 
-        // Deduct custody for each item
         Promise.all(items.map(it => {
           const c = DB.cust.find(x => x.repId === effRepId(user) && x.productId === it.productId);
           if (c) return Store.putDoc('cust', Object.assign({}, c, { qty: Math.max(0, c.qty - it.qty) }));
@@ -1856,7 +1804,6 @@
         const prod = DB.products.find(p => p.id === pid);
         const price = prod ? prod.price : 0;
 
-        // Return adds back to rep custody
         const c = DB.cust.find(x => x.repId === effRepId(user) && x.productId === pid);
         const nextQ = (c ? c.qty : 0) + qty;
         Store.putDoc('cust', { id: effRepId(user) + '_' + pid, repId: effRepId(user), productId: pid, qty: nextQ, price }).then(() => {
@@ -1929,7 +1876,6 @@
         const productId = form.querySelector('[name="productId"]').value;
         const qty = toInt(form.querySelector('[name="qty"]').value);
         const price = parseNum(form.querySelector('[name="price"]').value) || (DB.products.find(p=>p.id===productId)?.price || 0);
-
         const prod = DB.products.find(p=>p.id===productId);
         if (!prod || qty > prod.stock) { showToast('المخزن لا يكفي', 'err'); return; }
 
@@ -1968,16 +1914,15 @@
         if (url && key) nh += '?sb=' + encodeURIComponent(url) + '&sbkey=' + encodeURIComponent(key);
         history.replaceState(null, '', nh);
         Session.clear(); UI.modal = null; UI.tab = null;
-        Store.init().then(() => render());
+        Store.init().finally(() => render());
       }
     });
 
-    /* === STARTUP === */
+    /* === INITIAL BOOTSTRAP (SAFE WITH TIMEOUT) === */
     Store.onChange(() => scheduleRemoteRender());
     render();
-    Store.init().then(() => render());
+    Store.init().finally(() => render());
   })();
   </script>
 </body>
 </html>
-```
